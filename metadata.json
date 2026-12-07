@@ -1,0 +1,6 @@
+{
+  "name": "Fuga del Seminario",
+  "description": "Videojuego endless runner 3D ambientado en los pasillos de un seminario católico: corre como seminarista, esquiva bancos de capilla y libros de oración mientras te persigue el formador.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
