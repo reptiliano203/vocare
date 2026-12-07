@@ -62,6 +62,7 @@ export interface LevelConfig {
   fogDensity: number;
   accentHex: string;
   victorySummary: string;
+  keyPoints: [string, string, string];
   visuals: LevelVisualProfile;
   questions: CatequesisQuestion[];
 }

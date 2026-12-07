@@ -1,3 +1,52 @@
+export type MusicTrackId =
+  | 'auto'
+  | 'alba_emaus'
+  | 'marcha_seminario'
+  | 'cantar_visperas'
+  | 'claustro_sereno'
+  | 'gloria_pascual';
+
+export interface MusicTrackInfo {
+  id: MusicTrackId;
+  name: string;
+  mood: string;
+}
+
+export const MUSIC_TRACKS: MusicTrackInfo[] = [
+  {
+    id: 'auto',
+    name: 'Automática',
+    mood: 'Cambia entre menú y carrera',
+  },
+  {
+    id: 'alba_emaus',
+    name: 'Alba en Emaús',
+    mood: 'Flauta y arpa alegre (Fa mayor)',
+  },
+  {
+    id: 'marcha_seminario',
+    name: 'Marcha del Seminario',
+    mood: 'Órgano barroco rítmico (La menor)',
+  },
+  {
+    id: 'cantar_visperas',
+    name: 'Cántico de Vísperas',
+    mood: 'Órgano coral y campanas (Re menor)',
+  },
+  {
+    id: 'claustro_sereno',
+    name: 'Claustro Sereno',
+    mood: 'Laúd y celesta suave (Do mayor)',
+  },
+  {
+    id: 'gloria_pascual',
+    name: 'Gloria Pascual',
+    mood: 'Fanfarria luminosa (Sol mayor)',
+  },
+];
+
+const MUSIC_TRACK_KEY = 'fuga_seminario_music_track_v1';
+
 class SeminaryAudio {
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
@@ -7,49 +56,103 @@ class SeminaryAudio {
   // Sequencer music state
   private musicMode: 'none' | 'menu' | 'chase' = 'none';
   private wantsMenuMusic = false;
+  private selectedTrack: MusicTrackId = 'auto';
   private musicPlaying = false;
   private musicPaused = false;
   private musicTimerId = 0;
   private nextNoteTime = 0;
   private stepIndex = 0;
-  private musicTempoBpm = 140;
+  private musicTempoBpm = 116;
+  private speedFactor = 0;
 
-  // Catchy 32-step (2-bar x 2 sections) upbeat Baroque-Arcade chase theme in A minor
-  // MIDI note numbers (0 = rest)
-  private static readonly MELODY_A = [
+  // 1. Marcha del Seminario (Baroque-Arcade chase theme in A minor, 140-160 BPM)
+  private static readonly MARCHA_MELODY_A = [
     69, 0, 72, 76, 74, 72, 71, 69, 68, 0, 71, 76, 74, 72, 71, 68,
     69, 72, 76, 81, 79, 76, 74, 72, 71, 74, 72, 71, 69, 0, 64, 0,
   ];
-  private static readonly MELODY_B = [
+  private static readonly MARCHA_MELODY_B = [
     77, 0, 81, 79, 77, 76, 74, 72, 76, 0, 79, 77, 76, 74, 72, 71,
     74, 72, 71, 69, 68, 71, 74, 76, 81, 0, 79, 76, 69, 0, 76, 0,
   ];
-  private static readonly BASS_PATTERN = [
+  private static readonly MARCHA_BASS = [
     45, 57, 45, 57, 45, 57, 45, 57, 40, 52, 40, 52, 40, 52, 40, 52,
     45, 57, 43, 55, 41, 53, 40, 52, 40, 52, 43, 55, 45, 57, 40, 52,
   ];
 
-  // Joyful F-major adventure menu theme (116 BPM, bright pastoral flute + harp arpeggios)
-  private static readonly MENU_MELODY_A = [
+  // 2. Alba en Emaús (Joyful F-major adventure menu theme, 116 BPM)
+  private static readonly ALBA_MELODY_A = [
     65, 0, 69, 72, 77, 0, 76, 74, 72, 0, 69, 72, 74, 0, 72, 0,
     70, 0, 74, 77, 76, 0, 74, 72, 69, 72, 74, 76, 77, 0, 72, 0,
   ];
-  private static readonly MENU_MELODY_B = [
+  private static readonly ALBA_MELODY_B = [
     77, 0, 81, 79, 77, 0, 74, 72, 74, 0, 77, 76, 74, 0, 72, 0,
     70, 72, 74, 77, 79, 0, 77, 76, 74, 72, 76, 74, 77, 0, 81, 0,
   ];
-  private static readonly MENU_BASS_A = [
+  private static readonly ALBA_BASS_A = [
     41, 0, 48, 0, 45, 0, 48, 0, 46, 0, 53, 0, 48, 0, 55, 0,
     46, 0, 53, 0, 48, 0, 55, 0, 41, 0, 48, 0, 41, 48, 53, 0,
   ];
-  private static readonly MENU_BASS_B = [
+  private static readonly ALBA_BASS_B = [
     41, 0, 48, 0, 46, 0, 53, 0, 43, 0, 50, 0, 48, 0, 55, 0,
     46, 0, 53, 0, 48, 0, 55, 0, 48, 0, 55, 0, 41, 0, 53, 0,
   ];
-  private static readonly MENU_ARP = [
+  private static readonly ALBA_ARP = [
     65, 69, 72, 69, 65, 69, 72, 69, 67, 70, 74, 70, 67, 72, 76, 72,
     65, 70, 74, 70, 67, 72, 76, 72, 65, 69, 72, 77, 72, 69, 65, 0,
   ];
+
+  // 3. Cántico de Vísperas (Solemn cathedral organ & tubular bells in D Dorian, 108 BPM)
+  private static readonly VISPERAS_MELODY_A = [
+    62, 0, 65, 0, 69, 0, 67, 65, 64, 0, 62, 0, 60, 0, 62, 0,
+    65, 0, 69, 0, 72, 0, 70, 69, 67, 0, 65, 64, 62, 0, 0, 0,
+  ];
+  private static readonly VISPERAS_MELODY_B = [
+    69, 0, 72, 0, 74, 0, 72, 70, 69, 0, 67, 65, 64, 0, 62, 0,
+    67, 0, 69, 0, 72, 0, 69, 67, 65, 0, 64, 0, 62, 0, 0, 0,
+  ];
+  private static readonly VISPERAS_BASS = [
+    38, 0, 0, 0, 45, 0, 0, 0, 41, 0, 0, 0, 40, 0, 38, 0,
+    46, 0, 0, 0, 45, 0, 0, 0, 43, 0, 45, 0, 38, 0, 0, 0,
+  ];
+
+  // 4. Claustro Sereno (Gentle contemplative lute & celesta in C major, 102 BPM)
+  private static readonly CLAUSTRO_MELODY_A = [
+    64, 0, 67, 0, 72, 0, 71, 69, 67, 0, 65, 64, 62, 0, 0, 0,
+    65, 0, 69, 0, 72, 0, 71, 67, 64, 0, 62, 0, 60, 0, 0, 0,
+  ];
+  private static readonly CLAUSTRO_MELODY_B = [
+    72, 0, 74, 0, 76, 0, 74, 72, 71, 0, 69, 67, 69, 0, 67, 0,
+    65, 0, 69, 0, 67, 0, 64, 62, 64, 0, 62, 0, 60, 0, 0, 0,
+  ];
+  private static readonly CLAUSTRO_ARP = [
+    60, 64, 67, 64, 60, 64, 67, 64, 59, 62, 67, 62, 57, 60, 64, 60,
+    53, 57, 60, 57, 55, 59, 62, 59, 60, 64, 67, 64, 60, 0, 0, 0,
+  ];
+
+  // 5. Gloria Pascual (Bright triumphant fanfare in G major, 128 BPM)
+  private static readonly GLORIA_MELODY_A = [
+    67, 0, 71, 74, 79, 0, 78, 76, 74, 0, 71, 74, 76, 0, 74, 0,
+    72, 0, 76, 79, 78, 0, 76, 74, 71, 74, 76, 78, 79, 0, 74, 0,
+  ];
+  private static readonly GLORIA_MELODY_B = [
+    79, 0, 83, 81, 79, 0, 76, 74, 76, 0, 79, 78, 76, 0, 74, 0,
+    72, 74, 76, 79, 81, 0, 79, 78, 76, 74, 78, 79, 83, 0, 79, 0,
+  ];
+  private static readonly GLORIA_BASS = [
+    43, 55, 43, 55, 47, 59, 43, 55, 48, 60, 48, 60, 50, 62, 43, 55,
+    48, 60, 48, 60, 50, 62, 50, 62, 43, 55, 50, 62, 43, 55, 43, 0,
+  ];
+
+  constructor() {
+    try {
+      const saved = localStorage.getItem(MUSIC_TRACK_KEY) as MusicTrackId | null;
+      if (saved && MUSIC_TRACKS.some((t) => t.id === saved)) {
+        this.selectedTrack = saved;
+      }
+    } catch {
+      this.selectedTrack = 'auto';
+    }
+  }
 
   private ensureContext(): AudioContext | null {
     if (!this.ctx) {
@@ -80,9 +183,76 @@ class SeminaryAudio {
     return 440 * Math.pow(2, (midi - 69) / 12);
   }
 
+  private getEffectiveTrack(): Exclude<MusicTrackId, 'auto'> {
+    if (this.selectedTrack !== 'auto') {
+      return this.selectedTrack;
+    }
+    return this.musicMode === 'chase' ? 'marcha_seminario' : 'alba_emaus';
+  }
+
+  private updateTempoForTrack(): void {
+    const track = this.getEffectiveTrack();
+    if (track === 'marcha_seminario') {
+      const boost = this.musicMode === 'chase' ? this.speedFactor * 22 : 0;
+      this.musicTempoBpm = Math.min(160, Math.max(136, 138 + boost));
+    } else if (track === 'alba_emaus') {
+      this.musicTempoBpm = this.musicMode === 'chase' ? 126 : 116;
+    } else if (track === 'cantar_visperas') {
+      this.musicTempoBpm = this.musicMode === 'chase' ? 118 : 108;
+    } else if (track === 'claustro_sereno') {
+      this.musicTempoBpm = this.musicMode === 'chase' ? 112 : 102;
+    } else {
+      this.musicTempoBpm = this.musicMode === 'chase' ? 138 : 126;
+    }
+  }
+
+  public getSelectedTrack(): MusicTrackId {
+    return this.selectedTrack;
+  }
+
+  public setTrack(trackId: MusicTrackId): void {
+    if (!MUSIC_TRACKS.some((t) => t.id === trackId)) return;
+    this.selectedTrack = trackId;
+    try {
+      localStorage.setItem(MUSIC_TRACK_KEY, trackId);
+    } catch {
+      // Ignore storage failures
+    }
+    this.stepIndex = 0;
+    this.updateTempoForTrack();
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    if (this.musicMode === 'none') {
+      this.musicMode = 'menu';
+      this.wantsMenuMusic = true;
+    }
+    if (!this.musicPaused) {
+      if (ctx.state === 'running') {
+        this.beginSequencer(ctx);
+      } else {
+        ctx.resume()
+          .then(() => {
+            if (!this.muted && !this.musicPaused) {
+              this.beginSequencer(ctx);
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }
+
   public unlock(): void {
     const ctx = this.ensureContext();
-    if (ctx && ctx.state === 'running' && this.wantsMenuMusic && !this.muted && this.musicMode === 'menu' && !this.musicPlaying) {
+    if (
+      ctx &&
+      ctx.state === 'running' &&
+      this.wantsMenuMusic &&
+      !this.muted &&
+      this.musicMode === 'menu' &&
+      !this.musicPlaying
+    ) {
       this.beginSequencer(ctx);
     }
   }
@@ -103,9 +273,9 @@ class SeminaryAudio {
   }
 
   public setMusicTempo(speedFactor: number): void {
+    this.speedFactor = Math.max(0, Math.min(1, speedFactor));
     if (this.musicMode !== 'chase') return;
-    // Scales smoothly from 138 BPM up to 160 BPM as runner accelerates
-    this.musicTempoBpm = Math.min(160, Math.max(138, 138 + speedFactor * 22));
+    this.updateTempoForTrack();
   }
 
   private beginSequencer(ctx: AudioContext): void {
@@ -120,7 +290,8 @@ class SeminaryAudio {
     this.wantsMenuMusic = true;
     const prevMode = this.musicMode;
     this.musicMode = 'menu';
-    this.musicTempoBpm = 116;
+    this.speedFactor = 0;
+    this.updateTempoForTrack();
     if (this.muted) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -164,7 +335,8 @@ class SeminaryAudio {
     this.wantsMenuMusic = false;
     const prevMode = this.musicMode;
     this.musicMode = 'chase';
-    this.musicTempoBpm = 140;
+    this.speedFactor = 0;
+    this.updateTempoForTrack();
     if (this.muted) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -200,14 +372,29 @@ class SeminaryAudio {
   }
 
   private scheduleMusicLoop = (): void => {
-    if (!this.musicPlaying || this.musicPaused || this.muted || !this.ctx || this.musicMode === 'none') return;
+    if (
+      !this.musicPlaying ||
+      this.musicPaused ||
+      this.muted ||
+      !this.ctx ||
+      this.musicMode === 'none'
+    ) {
+      return;
+    }
 
     const lookAhead = 0.14;
+    const activeTrack = this.getEffectiveTrack();
     while (this.nextNoteTime < this.ctx.currentTime + lookAhead) {
-      if (this.musicMode === 'menu') {
-        this.triggerMenuStep(this.stepIndex, this.nextNoteTime);
+      if (activeTrack === 'alba_emaus') {
+        this.triggerAlbaStep(this.stepIndex, this.nextNoteTime);
+      } else if (activeTrack === 'cantar_visperas') {
+        this.triggerVisperasStep(this.stepIndex, this.nextNoteTime);
+      } else if (activeTrack === 'claustro_sereno') {
+        this.triggerClaustroStep(this.stepIndex, this.nextNoteTime);
+      } else if (activeTrack === 'gloria_pascual') {
+        this.triggerGloriaStep(this.stepIndex, this.nextNoteTime);
       } else {
-        this.triggerMusicStep(this.stepIndex, this.nextNoteTime);
+        this.triggerMarchaStep(this.stepIndex, this.nextNoteTime);
       }
       const sixteenthDuration = 60 / this.musicTempoBpm / 4;
       this.nextNoteTime += sixteenthDuration;
@@ -217,16 +404,15 @@ class SeminaryAudio {
     this.musicTimerId = window.setTimeout(this.scheduleMusicLoop, 35);
   };
 
-  private triggerMenuStep(step: number, time: number): void {
+  private triggerAlbaStep(step: number, time: number): void {
     const ctx = this.ctx;
     if (!ctx) return;
 
     const subStep = step % 32;
     const isSectionB = step >= 32;
-    const melodyArr = isSectionB ? SeminaryAudio.MENU_MELODY_B : SeminaryAudio.MENU_MELODY_A;
-    const bassArr = isSectionB ? SeminaryAudio.MENU_BASS_B : SeminaryAudio.MENU_BASS_A;
+    const melodyArr = isSectionB ? SeminaryAudio.ALBA_MELODY_B : SeminaryAudio.ALBA_MELODY_A;
+    const bassArr = isSectionB ? SeminaryAudio.ALBA_BASS_B : SeminaryAudio.ALBA_BASS_A;
 
-    // 1. Cheerful flute/ocarina adventure lead melody (8th-note grid)
     if (subStep % 2 === 0) {
       const midi = melodyArr[subStep];
       if (midi > 0) {
@@ -234,16 +420,13 @@ class SeminaryAudio {
         const osc1 = ctx.createOscillator();
         const osc2 = ctx.createOscillator();
         const gain = ctx.createGain();
-
         osc1.type = 'triangle';
         osc1.frequency.setValueAtTime(freq, time);
         osc2.type = 'sine';
         osc2.frequency.setValueAtTime(freq * 2, time);
-
         gain.gain.setValueAtTime(0.001, time);
         gain.gain.linearRampToValueAtTime(0.048, time + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, time + 0.24);
-
         osc1.connect(gain);
         osc2.connect(gain);
         gain.connect(ctx.destination);
@@ -254,8 +437,7 @@ class SeminaryAudio {
       }
     }
 
-    // 2. Plucky harp / lute arpeggio accompaniment
-    const arpMidi = SeminaryAudio.MENU_ARP[subStep];
+    const arpMidi = SeminaryAudio.ALBA_ARP[subStep];
     if (arpMidi > 0) {
       const freq = this.midiToFreq(arpMidi);
       const osc = ctx.createOscillator();
@@ -271,7 +453,6 @@ class SeminaryAudio {
       osc.stop(time + 0.15);
     }
 
-    // 3. Warm bouncy bass
     if (subStep % 2 === 0) {
       const bassMidi = bassArr[subStep];
       if (bassMidi > 0) {
@@ -289,14 +470,13 @@ class SeminaryAudio {
       }
     }
 
-    // 4. Soft acoustic adventure drum & tambourine pulse
     if (subStep % 8 === 0 || subStep === 12 || subStep === 28) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(110, time);
       osc.frequency.exponentialRampToValueAtTime(48, time + 0.08);
-      gain.gain.setValueAtTime(0.08, time);
+      gain.gain.setValueAtTime(0.075, time);
       gain.gain.exponentialRampToValueAtTime(0.001, time + 0.09);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -321,18 +501,228 @@ class SeminaryAudio {
     }
   }
 
-  private triggerMusicStep(step: number, time: number): void {
+  private triggerVisperasStep(step: number, time: number): void {
     const ctx = this.ctx;
     if (!ctx) return;
 
     const subStep = step % 32;
     const isSectionB = step >= 32;
-    const melodyArr = isSectionB ? SeminaryAudio.MELODY_B : SeminaryAudio.MELODY_A;
+    const melodyArr = isSectionB
+      ? SeminaryAudio.VISPERAS_MELODY_B
+      : SeminaryAudio.VISPERAS_MELODY_A;
 
-    // 1. Baroque-arcade organ/harpsichord lead melody (on 8th-note grid: even subSteps)
+    // Warm pipe-organ melody + fifth chime
     if (subStep % 2 === 0) {
-      const idx = subStep;
-      const midi = melodyArr[idx];
+      const midi = melodyArr[subStep];
+      if (midi > 0) {
+        const freq = this.midiToFreq(midi);
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(freq, time);
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(freq * 1.5, time);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1350, time);
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.linearRampToValueAtTime(0.038, time + 0.035);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.38);
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc1.start(time);
+        osc2.start(time);
+        osc1.stop(time + 0.4);
+        osc2.stop(time + 0.4);
+      }
+    }
+
+    // Deep cathedral pedal bass
+    const bassMidi = SeminaryAudio.VISPERAS_BASS[subStep];
+    if (bassMidi > 0) {
+      const freq = this.midiToFreq(bassMidi);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, time);
+      gain.gain.setValueAtTime(0.001, time);
+      gain.gain.linearRampToValueAtTime(0.07, time + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.002, time + 0.46);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + 0.48);
+    }
+
+    // Soft sanctuary bell chime every bar
+    if (subStep % 16 === 0) {
+      const bellFreq = this.midiToFreq(isSectionB ? 74 : 69);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(bellFreq * 2, time);
+      gain.gain.setValueAtTime(0.028, time);
+      gain.gain.exponentialRampToValueAtTime(0.0008, time + 0.52);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + 0.54);
+    }
+  }
+
+  private triggerClaustroStep(step: number, time: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    const subStep = step % 32;
+    const isSectionB = step >= 32;
+    const melodyArr = isSectionB
+      ? SeminaryAudio.CLAUSTRO_MELODY_B
+      : SeminaryAudio.CLAUSTRO_MELODY_A;
+
+    if (subStep % 2 === 0) {
+      const midi = melodyArr[subStep];
+      if (midi > 0) {
+        const freq = this.midiToFreq(midi);
+        const osc = ctx.createOscillator();
+        const oscHarm = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, time);
+        oscHarm.type = 'triangle';
+        oscHarm.frequency.setValueAtTime(freq * 2, time);
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.linearRampToValueAtTime(0.045, time + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.32);
+        osc.connect(gain);
+        oscHarm.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(time);
+        oscHarm.start(time);
+        osc.stop(time + 0.34);
+        oscHarm.stop(time + 0.34);
+      }
+    }
+
+    const arpMidi = SeminaryAudio.CLAUSTRO_ARP[subStep];
+    if (arpMidi > 0) {
+      const freq = this.midiToFreq(arpMidi);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, time);
+      gain.gain.setValueAtTime(0.001, time);
+      gain.gain.linearRampToValueAtTime(0.025, time + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + 0.24);
+    }
+  }
+
+  private triggerGloriaStep(step: number, time: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    const subStep = step % 32;
+    const isSectionB = step >= 32;
+    const melodyArr = isSectionB
+      ? SeminaryAudio.GLORIA_MELODY_B
+      : SeminaryAudio.GLORIA_MELODY_A;
+
+    if (subStep % 2 === 0) {
+      const midi = melodyArr[subStep];
+      if (midi > 0) {
+        const freq = this.midiToFreq(midi);
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(freq, time);
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(freq * 1.5, time);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(2800, time);
+        filter.frequency.exponentialRampToValueAtTime(1200, time + 0.16);
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.linearRampToValueAtTime(0.044, time + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.2);
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc1.start(time);
+        osc2.start(time);
+        osc1.stop(time + 0.21);
+        osc2.stop(time + 0.21);
+      }
+    }
+
+    if (subStep % 2 === 0) {
+      const bassMidi = SeminaryAudio.GLORIA_BASS[subStep];
+      if (bassMidi > 0) {
+        const freq = this.midiToFreq(bassMidi);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, time);
+        gain.gain.setValueAtTime(0.065, time);
+        gain.gain.exponentialRampToValueAtTime(0.002, time + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(time);
+        osc.stop(time + 0.17);
+      }
+    }
+
+    if (subStep % 8 === 0 || subStep === 14 || subStep === 30) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(125, time);
+      osc.frequency.exponentialRampToValueAtTime(48, time + 0.08);
+      gain.gain.setValueAtTime(0.11, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.1);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + 0.11);
+    }
+
+    if (subStep % 8 === 4 && this.noiseBuffer) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(2200, time);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.04, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.07);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(time);
+      noise.stop(time + 0.08);
+    }
+  }
+
+  private triggerMarchaStep(step: number, time: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    const subStep = step % 32;
+    const isSectionB = step >= 32;
+    const melodyArr = isSectionB
+      ? SeminaryAudio.MARCHA_MELODY_B
+      : SeminaryAudio.MARCHA_MELODY_A;
+
+    if (subStep % 2 === 0) {
+      const midi = melodyArr[subStep];
       if (midi > 0) {
         const freq = this.midiToFreq(midi);
         const osc1 = ctx.createOscillator();
@@ -343,7 +733,7 @@ class SeminaryAudio {
         osc1.type = 'sawtooth';
         osc1.frequency.setValueAtTime(freq, time);
         osc2.type = 'triangle';
-        osc2.frequency.setValueAtTime(freq * 2, time); // bright octave pipe-organ overtone
+        osc2.frequency.setValueAtTime(freq * 2, time);
 
         filter.type = 'lowpass';
         filter.frequency.setValueAtTime(2400, time);
@@ -365,9 +755,8 @@ class SeminaryAudio {
       }
     }
 
-    // 2. Driving bouncy octave bassline on every 8th note
     if (subStep % 2 === 0) {
-      const bassMidi = SeminaryAudio.BASS_PATTERN[subStep];
+      const bassMidi = SeminaryAudio.MARCHA_BASS[subStep];
       if (bassMidi > 0) {
         const freq = this.midiToFreq(bassMidi);
         const osc = ctx.createOscillator();
@@ -385,7 +774,6 @@ class SeminaryAudio {
       }
     }
 
-    // 3. Kick drum on beats 1 & 3 (steps 0, 8, 16, 24) + syncopated drive
     if (subStep % 8 === 0 || subStep === 14 || subStep === 30) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -402,7 +790,6 @@ class SeminaryAudio {
       osc.stop(time + 0.12);
     }
 
-    // 4. Snare / Clap on beats 2 & 4 (steps 4, 12, 20, 28)
     if (subStep % 8 === 4 && this.noiseBuffer) {
       const noise = ctx.createBufferSource();
       noise.buffer = this.noiseBuffer;
@@ -420,7 +807,6 @@ class SeminaryAudio {
       noise.stop(time + 0.095);
     }
 
-    // 5. Crisp off-beat hi-hat
     if (subStep % 2 === 1 && this.noiseBuffer) {
       const noise = ctx.createBufferSource();
       noise.buffer = this.noiseBuffer;

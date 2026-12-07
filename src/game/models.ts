@@ -15,8 +15,12 @@ export interface CharacterRig {
   head: THREE.Group;
   leftArm: THREE.Group;
   rightArm: THREE.Group;
+  leftForearm: THREE.Group;
+  rightForearm: THREE.Group;
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
+  leftShin: THREE.Group;
+  rightShin: THREE.Group;
   cassockSkirt: THREE.Mesh;
   shadow: THREE.Mesh;
   labelSprite?: THREE.Sprite;
@@ -27,6 +31,9 @@ export interface CharacterRig {
   hoodUpGroup?: THREE.Group;
   rosaryGroup?: THREE.Group;
   buttonsGroup?: THREE.Group;
+  sashTail?: THREE.Mesh;
+  hourglassGroup?: THREE.Group;
+  footAura?: THREE.Mesh;
 }
 
 export interface MaterialLibrary {
@@ -61,13 +68,13 @@ export interface MaterialLibrary {
   shieldAura: THREE.MeshStandardMaterial;
   magnetAura: THREE.MeshStandardMaterial;
   bootsAura: THREE.MeshStandardMaterial;
-  // Theme-specific materials for the 10 environments
   sandTerrain: THREE.MeshStandardMaterial;
   sandRoad: THREE.MeshStandardMaterial;
   grassTerrain: THREE.MeshStandardMaterial;
   cobbleRoad: THREE.MeshStandardMaterial;
   whiteMarble: THREE.MeshStandardMaterial;
   lapisBlue: THREE.MeshStandardMaterial;
+  lapisVault: THREE.MeshStandardMaterial;
   purpleVelvet: THREE.MeshStandardMaterial;
   terracotta: THREE.MeshStandardMaterial;
   cypressGreen: THREE.MeshStandardMaterial;
@@ -82,7 +89,6 @@ export interface MaterialLibrary {
   desidiaIron: THREE.MeshStandardMaterial;
   desidiaLabelMat: THREE.SpriteMaterial;
   laneStudMat: THREE.MeshStandardMaterial;
-  // Dedicated untextured PBR materials for skinnable gameplay objects & obstacles
   objWood: THREE.MeshStandardMaterial;
   objWoodDark: THREE.MeshStandardMaterial;
   objFabric: THREE.MeshStandardMaterial;
@@ -97,8 +103,8 @@ export interface MaterialLibrary {
 export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialLibrary {
   const floor = new THREE.MeshStandardMaterial({
     map: textures.floorTexture,
-    roughness: 0.42,
-    metalness: 0.05,
+    roughness: 0.36,
+    metalness: 0.08,
   });
 
   const carpet = new THREE.MeshStandardMaterial({
@@ -112,55 +118,55 @@ export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialL
 
   const oak = new THREE.MeshStandardMaterial({
     map: textures.oakTexture,
-    roughness: 0.62,
-    metalness: 0.05,
+    roughness: 0.58,
+    metalness: 0.06,
   });
 
   const oakDark = new THREE.MeshStandardMaterial({
     color: 0x3b2213,
-    roughness: 0.55,
+    roughness: 0.52,
     metalness: 0.08,
   });
 
   const stone = new THREE.MeshStandardMaterial({
     map: textures.stoneWallTexture,
-    roughness: 0.85,
-    metalness: 0.02,
+    roughness: 0.82,
+    metalness: 0.03,
   });
 
   const stoneTrim = new THREE.MeshStandardMaterial({
     color: 0xc8b89d,
-    roughness: 0.78,
-    metalness: 0.04,
+    roughness: 0.74,
+    metalness: 0.05,
   });
 
   const stainedGlass = new THREE.MeshStandardMaterial({
     map: textures.stainedGlassTexture,
-    emissive: new THREE.Color(0xffb85c),
+    emissive: new THREE.Color(0xffbe66),
     emissiveMap: textures.stainedGlassTexture,
-    emissiveIntensity: 0.85,
-    roughness: 0.25,
-    metalness: 0.1,
+    emissiveIntensity: 1.05,
+    roughness: 0.2,
+    metalness: 0.12,
   });
 
   const brass = new THREE.MeshStandardMaterial({
     color: 0xd4a442,
-    roughness: 0.24,
-    metalness: 0.88,
+    roughness: 0.22,
+    metalness: 0.9,
   });
 
   const gold = new THREE.MeshStandardMaterial({
     color: 0xf4c44e,
     emissive: new THREE.Color(0x523400),
-    emissiveIntensity: 0.35,
-    roughness: 0.18,
-    metalness: 0.92,
+    emissiveIntensity: 0.38,
+    roughness: 0.16,
+    metalness: 0.94,
   });
 
   const crimsonVelvet = new THREE.MeshStandardMaterial({
     color: 0x8a1824,
-    roughness: 0.9,
-    metalness: 0.02,
+    roughness: 0.88,
+    metalness: 0.03,
   });
 
   const cassockBlack = new THREE.MeshStandardMaterial({
@@ -262,8 +268,8 @@ export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialL
   const candleFlame = new THREE.MeshStandardMaterial({
     color: 0xffe28a,
     emissive: new THREE.Color(0xff9d2e),
-    emissiveIntensity: 2.2,
-    roughness: 0.2,
+    emissiveIntensity: 2.4,
+    roughness: 0.18,
     metalness: 0.0,
   });
 
@@ -277,7 +283,7 @@ export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialL
   const shieldAura = new THREE.MeshStandardMaterial({
     color: 0xffe07d,
     emissive: new THREE.Color(0xd99b26),
-    emissiveIntensity: 0.8,
+    emissiveIntensity: 0.85,
     roughness: 0.2,
     metalness: 0.85,
   });
@@ -285,7 +291,7 @@ export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialL
   const magnetAura = new THREE.MeshStandardMaterial({
     color: 0xff6b6b,
     emissive: new THREE.Color(0xb81d2c),
-    emissiveIntensity: 0.75,
+    emissiveIntensity: 0.8,
     roughness: 0.22,
     metalness: 0.8,
   });
@@ -293,87 +299,97 @@ export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialL
   const bootsAura = new THREE.MeshStandardMaterial({
     color: 0x7dd3fc,
     emissive: new THREE.Color(0x0284c7),
-    emissiveIntensity: 0.75,
+    emissiveIntensity: 0.8,
     roughness: 0.22,
     metalness: 0.8,
   });
 
   const sandTerrain = new THREE.MeshStandardMaterial({
-    color: 0xd6b07c,
-    roughness: 0.92,
-    metalness: 0.0,
-  });
-
-  const sandRoad = new THREE.MeshStandardMaterial({
-    color: 0xc29863,
-    roughness: 0.85,
-    metalness: 0.02,
-  });
-
-  const grassTerrain = new THREE.MeshStandardMaterial({
-    color: 0x567a46,
+    map: textures.sandTerrainTexture,
     roughness: 0.9,
     metalness: 0.0,
   });
 
+  const sandRoad = new THREE.MeshStandardMaterial({
+    map: textures.sandRoadTexture,
+    roughness: 0.82,
+    metalness: 0.03,
+  });
+
+  const grassTerrain = new THREE.MeshStandardMaterial({
+    map: textures.grassTerrainTexture,
+    roughness: 0.88,
+    metalness: 0.0,
+  });
+
   const cobbleRoad = new THREE.MeshStandardMaterial({
-    color: 0x5c5855,
-    roughness: 0.78,
-    metalness: 0.04,
+    map: textures.cobbleRoadTexture,
+    roughness: 0.7,
+    metalness: 0.08,
   });
 
   const whiteMarble = new THREE.MeshStandardMaterial({
-    color: 0xf1ece4,
-    roughness: 0.28,
-    metalness: 0.08,
+    map: textures.whiteMarbleTexture,
+    roughness: 0.24,
+    metalness: 0.1,
   });
 
   const lapisBlue = new THREE.MeshStandardMaterial({
     color: 0x1d4b8f,
-    roughness: 0.55,
-    metalness: 0.14,
+    roughness: 0.5,
+    metalness: 0.16,
+  });
+
+  const lapisVault = new THREE.MeshStandardMaterial({
+    map: textures.lapisVaultTexture,
+    emissive: new THREE.Color(0x163161),
+    emissiveIntensity: 0.45,
+    roughness: 0.45,
+    metalness: 0.15,
   });
 
   const purpleVelvet = new THREE.MeshStandardMaterial({
     color: 0x581c6e,
-    roughness: 0.88,
-    metalness: 0.04,
+    roughness: 0.86,
+    metalness: 0.05,
   });
 
   const terracotta = new THREE.MeshStandardMaterial({
-    color: 0xb55a3b,
-    roughness: 0.8,
-    metalness: 0.03,
+    map: textures.terracottaTexture,
+    roughness: 0.78,
+    metalness: 0.04,
   });
 
   const cypressGreen = new THREE.MeshStandardMaterial({
     color: 0x2d5432,
-    roughness: 0.88,
+    roughness: 0.86,
     metalness: 0.0,
   });
 
   const orangeFruit = new THREE.MeshStandardMaterial({
     color: 0xf5821f,
-    roughness: 0.45,
-    metalness: 0.05,
+    roughness: 0.42,
+    metalness: 0.06,
   });
 
   const romanBrick = new THREE.MeshStandardMaterial({
     color: 0x8e4c3a,
-    roughness: 0.85,
-    metalness: 0.02,
+    roughness: 0.84,
+    metalness: 0.03,
   });
 
   const darkMarble = new THREE.MeshStandardMaterial({
-    color: 0x2a242b,
-    roughness: 0.3,
-    metalness: 0.12,
+    map: textures.darkMarbleTexture,
+    roughness: 0.26,
+    metalness: 0.15,
   });
 
   const waterPool = new THREE.MeshStandardMaterial({
     color: 0x3b91b8,
-    roughness: 0.12,
-    metalness: 0.35,
+    emissive: new THREE.Color(0x164e63),
+    emissiveIntensity: 0.28,
+    roughness: 0.1,
+    metalness: 0.4,
   });
 
   const desidiaCloak = new THREE.MeshStandardMaterial({
@@ -418,9 +434,9 @@ export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialL
   const laneStudMat = new THREE.MeshStandardMaterial({
     color: 0xf7d06b,
     emissive: new THREE.Color(0x8a5b14),
-    emissiveIntensity: 0.45,
-    roughness: 0.25,
-    metalness: 0.85,
+    emissiveIntensity: 0.5,
+    roughness: 0.22,
+    metalness: 0.88,
   });
 
   const objWood = new THREE.MeshStandardMaterial({
@@ -511,6 +527,7 @@ export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialL
     cobbleRoad,
     whiteMarble,
     lapisBlue,
+    lapisVault,
     purpleVelvet,
     terracotta,
     cypressGreen,
@@ -573,6 +590,7 @@ export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialL
     cobbleRoad,
     whiteMarble,
     lapisBlue,
+    lapisVault,
     purpleVelvet,
     terracotta,
     cypressGreen,
@@ -659,30 +677,46 @@ export function applyObjectSkin(mats: MaterialLibrary, skin: ObjectSkin): void {
 }
 
 /**
- * Composite 10-part Seminarista runner rig grounded at y = 0
+ * Composite articulated Seminarista runner rig grounded at y = 0
+ * with elbow & knee joints + secondary habit cloth pivots
  */
 export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
   const group = new THREE.Group();
   const bodyPivot = new THREE.Group();
   group.add(bodyPivot);
 
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), mats.shadowMat);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 1.32), mats.shadowMat);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.03;
   group.add(shadow);
 
-  const makeLeg = (xOffset: number) => {
+  const makeArticulatedLeg = (xOffset: number) => {
     const legGroup = new THREE.Group();
-    legGroup.position.set(xOffset, 0.56, 0);
-    const trouser = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.44, 10), mats.cassockBlack);
-    trouser.position.y = -0.22;
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.28), mats.seminaristaShoe);
-    shoe.position.set(0, -0.49, -0.05);
-    legGroup.add(trouser, shoe);
-    return legGroup;
+    legGroup.position.set(xOffset, 0.58, 0);
+
+    const thigh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.088, 0.078, 0.25, 10),
+      mats.cassockBlack,
+    );
+    thigh.position.y = -0.125;
+
+    const shinGroup = new THREE.Group();
+    shinGroup.position.set(0, -0.25, 0);
+    const shin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.074, 0.064, 0.24, 10),
+      mats.cassockBlack,
+    );
+    shin.position.y = -0.12;
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.095, 0.28), mats.seminaristaShoe);
+    shoe.position.set(0, -0.26, -0.05);
+    shinGroup.add(shin, shoe);
+
+    legGroup.add(thigh, shinGroup);
+    return { legGroup, shinGroup };
   };
-  const leftLeg = makeLeg(-0.14);
-  const rightLeg = makeLeg(0.14);
+
+  const { legGroup: leftLeg, shinGroup: leftShin } = makeArticulatedLeg(-0.14);
+  const { legGroup: rightLeg, shinGroup: rightShin } = makeArticulatedLeg(0.14);
   bodyPivot.add(leftLeg, rightLeg);
 
   const cassockSkirt = new THREE.Mesh(
@@ -722,9 +756,9 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
   crossH.position.set(0, 1.36, -0.275);
   bodyPivot.add(crossV, crossH);
 
-  // Congregation Scapular (front & back vertical panels over torso/skirt)
+  // Congregation Scapular
   const scapularGroup = new THREE.Group();
-  const scapYoke = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.50), mats.semScapular);
+  const scapYoke = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.5), mats.semScapular);
   scapYoke.position.set(0, 1.525, 0);
   const scapFrontTop = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.56, 0.035), mats.semScapular);
   scapFrontTop.position.set(0, 1.24, -0.245);
@@ -740,7 +774,7 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
   scapularGroup.visible = false;
   bodyPivot.add(scapularGroup);
 
-  // Choral Mantle / Dominican & Carmelite Cappa (draped over shoulders & back, open at front)
+  // Choral Mantle
   const mantleGroup = new THREE.Group();
   const shoulderCape = new THREE.Mesh(
     new THREE.CylinderGeometry(0.19, 0.39, 0.28, 16),
@@ -760,7 +794,7 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
   mantleGroup.visible = false;
   bodyPivot.add(mantleGroup);
 
-  // Lowered Monastic Hood / Cowl resting around shoulders
+  // Lowered Monastic Hood
   const hoodCollarGroup = new THREE.Group();
   const hoodRing = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.06, 10, 18), mats.semHood);
   hoodRing.rotation.x = Math.PI / 2 + 0.18;
@@ -774,7 +808,10 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
 
   // Franciscan / Augustinian knotted cord & hanging rosary
   const rosaryGroup = new THREE.Group();
-  const cordHang = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.56, 8), mats.sashBurgundy);
+  const cordHang = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.016, 0.56, 8),
+    mats.sashBurgundy,
+  );
   cordHang.position.set(-0.24, 0.68, -0.08);
   rosaryGroup.add(cordHang);
   for (const ky of [0.76, 0.62, 0.48]) {
@@ -782,7 +819,10 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
     knot.position.set(-0.24, ky, -0.08);
     rosaryGroup.add(knot);
   }
-  const rosaryStrand = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.52, 8), mats.semRosary);
+  const rosaryStrand = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.014, 0.014, 0.52, 8),
+    mats.semRosary,
+  );
   rosaryStrand.position.set(0.25, 0.7, -0.1);
   const rCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.085, 0.018), mats.semRosary);
   rCrossV.position.set(0.25, 0.41, -0.1);
@@ -792,7 +832,7 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
   rosaryGroup.visible = false;
   bodyPivot.add(rosaryGroup);
 
-  // Cassock front button row (Jesuit / Diocesan)
+  // Cassock front button row
   const buttonsGroup = new THREE.Group();
   const btnGeo = new THREE.SphereGeometry(0.018, 6, 6);
   for (let i = 0; i < 6; i++) {
@@ -814,7 +854,6 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
   hairBack.position.set(0, -0.02, 0.1);
   head.add(skull, hairTop, hairBack);
 
-  // Raised Monastic Hood (Carthusian)
   const hoodUpGroup = new THREE.Group();
   const hoodDome = new THREE.Mesh(new THREE.SphereGeometry(0.232, 14, 12), mats.semHood);
   hoodDome.position.set(0, 0.03, 0.045);
@@ -828,18 +867,33 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
   head.add(hoodUpGroup);
   bodyPivot.add(head);
 
-  const makeArm = (xOffset: number) => {
+  const makeArticulatedArm = (xOffset: number) => {
     const armGroup = new THREE.Group();
     armGroup.position.set(xOffset, 1.44, 0);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.078, 0.44, 10), mats.cassockBlack);
-    sleeve.position.y = -0.2;
+
+    const upperSleeve = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.088, 0.08, 0.23, 10),
+      mats.cassockBlack,
+    );
+    upperSleeve.position.y = -0.115;
+
+    const forearmGroup = new THREE.Group();
+    forearmGroup.position.set(0, -0.22, 0);
+    const lowerSleeve = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.078, 0.072, 0.22, 10),
+      mats.cassockBlack,
+    );
+    lowerSleeve.position.y = -0.11;
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), mats.skin);
-    hand.position.y = -0.46;
-    armGroup.add(sleeve, hand);
-    return armGroup;
+    hand.position.y = -0.24;
+    forearmGroup.add(lowerSleeve, hand);
+
+    armGroup.add(upperSleeve, forearmGroup);
+    return { armGroup, forearmGroup };
   };
-  const leftArm = makeArm(-0.32);
-  const rightArm = makeArm(0.32);
+
+  const { armGroup: leftArm, forearmGroup: leftForearm } = makeArticulatedArm(-0.32);
+  const { armGroup: rightArm, forearmGroup: rightForearm } = makeArticulatedArm(0.32);
   bodyPivot.add(leftArm, rightArm);
 
   enableShadows(bodyPivot, true, true);
@@ -849,8 +903,12 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
     head,
     leftArm,
     rightArm,
+    leftForearm,
+    rightForearm,
     leftLeg,
     rightLeg,
+    leftShin,
+    rightShin,
     cassockSkirt,
     shadow,
     collarMesh: collar,
@@ -860,12 +918,13 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
     hoodUpGroup,
     rosaryGroup,
     buttonsGroup,
+    sashTail,
   };
 }
 
 /**
- * Composite 12-part allegorical "Desidia Espiritual" pursuer rig
- * (Hooded shadow cloak, glowing ember eyes, heavy iron chain & leaden hourglass)
+ * Composite articulated "Desidia Espiritual" pursuer rig
+ * with elbow & knee joints, swinging iron chain, and pulsing hourglass
  */
 export function createDesidiaModel(mats: MaterialLibrary): CharacterRig {
   const group = new THREE.Group();
@@ -878,18 +937,33 @@ export function createDesidiaModel(mats: MaterialLibrary): CharacterRig {
   shadow.position.y = 0.03;
   group.add(shadow);
 
-  const makeLeg = (xOffset: number) => {
+  const makeArticulatedLeg = (xOffset: number) => {
     const legGroup = new THREE.Group();
-    legGroup.position.set(xOffset, 0.56, 0);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.08, 0.44, 10), mats.desidiaCloak);
-    leg.position.y = -0.22;
+    legGroup.position.set(xOffset, 0.58, 0);
+
+    const thigh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.095, 0.084, 0.25, 10),
+      mats.desidiaCloak,
+    );
+    thigh.position.y = -0.125;
+
+    const shinGroup = new THREE.Group();
+    shinGroup.position.set(0, -0.25, 0);
+    const shin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.068, 0.24, 10),
+      mats.desidiaCloak,
+    );
+    shin.position.y = -0.12;
     const boot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.3), mats.desidiaIron);
-    boot.position.set(0, -0.49, -0.05);
-    legGroup.add(leg, boot);
-    return legGroup;
+    boot.position.set(0, -0.26, -0.05);
+    shinGroup.add(shin, boot);
+
+    legGroup.add(thigh, shinGroup);
+    return { legGroup, shinGroup };
   };
-  const leftLeg = makeLeg(-0.15);
-  const rightLeg = makeLeg(0.15);
+
+  const { legGroup: leftLeg, shinGroup: leftShin } = makeArticulatedLeg(-0.15);
+  const { legGroup: rightLeg, shinGroup: rightShin } = makeArticulatedLeg(0.15);
   bodyPivot.add(leftLeg, rightLeg);
 
   const cassockSkirt = new THREE.Mesh(
@@ -906,7 +980,6 @@ export function createDesidiaModel(mats: MaterialLibrary): CharacterRig {
   torso.position.y = 1.24;
   bodyPivot.add(torso);
 
-  // Heavy draped hood-mantle and iron chain sash across torso
   const mantle = new THREE.Mesh(
     new THREE.ConeGeometry(0.42, 0.34, 14, 1, true),
     mats.desidiaHood,
@@ -937,26 +1010,41 @@ export function createDesidiaModel(mats: MaterialLibrary): CharacterRig {
   head.add(skull, hoodBack, hoodPeak, eyeL, eyeR);
   bodyPivot.add(head);
 
-  const makeArm = (xOffset: number) => {
+  const makeArticulatedArm = (xOffset: number) => {
     const armGroup = new THREE.Group();
     armGroup.position.set(xOffset, 1.44, 0);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.12, 0.46, 10), mats.desidiaHood);
-    sleeve.position.y = -0.21;
+
+    const upperSleeve = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.095, 0.11, 0.24, 10),
+      mats.desidiaHood,
+    );
+    upperSleeve.position.y = -0.12;
+
+    const forearmGroup = new THREE.Group();
+    forearmGroup.position.set(0, -0.23, 0);
+    const lowerSleeve = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.105, 0.12, 0.23, 10),
+      mats.desidiaHood,
+    );
+    lowerSleeve.position.y = -0.11;
     const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 6, 12), mats.desidiaIron);
     cuff.rotation.x = Math.PI / 2;
-    cuff.position.y = -0.42;
+    cuff.position.y = -0.2;
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), mats.desidiaSkin);
-    hand.position.y = -0.47;
-    armGroup.add(sleeve, cuff, hand);
-    return armGroup;
+    hand.position.y = -0.25;
+    forearmGroup.add(lowerSleeve, cuff, hand);
+
+    armGroup.add(upperSleeve, forearmGroup);
+    return { armGroup, forearmGroup };
   };
-  const leftArm = makeArm(-0.35);
-  const rightArm = makeArm(0.35);
+
+  const { armGroup: leftArm, forearmGroup: leftForearm } = makeArticulatedArm(-0.35);
+  const { armGroup: rightArm, forearmGroup: rightForearm } = makeArticulatedArm(0.35);
   bodyPivot.add(leftArm, rightArm);
 
   // Heavy hourglass of wasted time held in right hand
-  const hourglass = new THREE.Group();
-  hourglass.position.set(0, -0.52, -0.14);
+  const hourglassGroup = new THREE.Group();
+  hourglassGroup.position.set(0, -0.3, -0.14);
   const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 12), mats.desidiaIron);
   topCap.position.y = 0.16;
   const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 12), mats.desidiaIron);
@@ -966,17 +1054,19 @@ export function createDesidiaModel(mats: MaterialLibrary): CharacterRig {
   topBulb.position.y = 0.07;
   const botBulb = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.16, 10), mats.desidiaGlow);
   botBulb.position.y = -0.07;
-  hourglass.add(topCap, botCap, topBulb, botBulb);
-  rightArm.add(hourglass);
+  hourglassGroup.add(topCap, botCap, topBulb, botBulb);
+  rightForearm.add(hourglassGroup);
 
   // Trailing heavy iron chain link from left wrist
-  const chainLink = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8), mats.desidiaIron);
-  chainLink.position.set(0, -0.62, 0.06);
+  const chainLink = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8),
+    mats.desidiaIron,
+  );
+  chainLink.position.set(0, -0.4, 0.06);
   const shackleWeight = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mats.desidiaIron);
-  shackleWeight.position.set(0, -0.82, 0.08);
-  leftArm.add(chainLink, shackleWeight);
+  shackleWeight.position.set(0, -0.6, 0.08);
+  leftForearm.add(chainLink, shackleWeight);
 
-  // Subtle ember aura ring around Desidia's feet
   const footAura = new THREE.Mesh(
     new THREE.TorusGeometry(0.56, 0.025, 8, 24),
     mats.desidiaGlow,
@@ -985,7 +1075,6 @@ export function createDesidiaModel(mats: MaterialLibrary): CharacterRig {
   footAura.position.y = 0.04;
   group.add(footAura);
 
-  // Crisp compact 3D nameplate directly over Desidia Espiritual's hood
   const labelSprite = new THREE.Sprite(mats.desidiaLabelMat);
   labelSprite.position.set(0, 2.18, 0);
   labelSprite.scale.set(1.08, 0.27, 1);
@@ -998,11 +1087,17 @@ export function createDesidiaModel(mats: MaterialLibrary): CharacterRig {
     head,
     leftArm,
     rightArm,
+    leftForearm,
+    rightForearm,
     leftLeg,
     rightLeg,
+    leftShin,
+    rightShin,
     cassockSkirt,
     shadow,
     labelSprite,
+    hourglassGroup,
+    footAura,
   };
 }
 
@@ -1016,8 +1111,7 @@ function addLaneTracks(
   wideTerrainMat?: THREE.Material,
 ): void {
   if (wideTerrainMat) {
-    // Extended outdoor terrain so there is never a floating rectangle in a void
-    const terrain = new THREE.Mesh(new THREE.PlaneGeometry(78, len), wideTerrainMat);
+    const terrain = new THREE.Mesh(new THREE.PlaneGeometry(92, len), wideTerrainMat);
     terrain.rotation.x = -Math.PI / 2;
     terrain.position.set(0, -0.05, 0);
     terrain.receiveShadow = true;
@@ -1029,24 +1123,22 @@ function addLaneTracks(
   road.receiveShadow = true;
   seg.add(road);
 
-  // Raised lateral road curbs framing the 3 lanes
-  const sideCurbGeo = new THREE.BoxGeometry(0.28, 0.12, len);
-  for (const sx of [-3.92, 3.92]) {
+  const sideCurbGeo = new THREE.BoxGeometry(0.32, 0.14, len);
+  for (const sx of [-3.94, 3.94]) {
     const sideCurb = new THREE.Mesh(sideCurbGeo, trimMat);
-    sideCurb.position.set(sx, 0.06, 0);
+    sideCurb.position.set(sx, 0.07, 0);
     sideCurb.receiveShadow = true;
     seg.add(sideCurb);
   }
 
-  // Center aisle runner + gilded outer framing
   const runner = new THREE.Mesh(new THREE.PlaneGeometry(2.15, len), runnerMat);
   runner.rotation.x = -Math.PI / 2;
   runner.position.set(0, 0.025, 0);
   runner.receiveShadow = true;
   seg.add(runner);
 
-  const stripGeo = new THREE.PlaneGeometry(0.09, len);
-  const studGeo = new THREE.BoxGeometry(0.11, 0.03, 0.36);
+  const stripGeo = new THREE.PlaneGeometry(0.1, len);
+  const studGeo = new THREE.BoxGeometry(0.12, 0.035, 0.38);
   for (const x of [-1.25, 1.25]) {
     const strip = new THREE.Mesh(stripGeo, trimMat);
     strip.rotation.x = -Math.PI / 2;
@@ -1061,14 +1153,45 @@ function addLaneTracks(
   }
 }
 
-function addCypressTree(seg: THREE.Group, mats: MaterialLibrary, x: number, z: number, height = 5.2): void {
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.4, 8), mats.oakDark);
+function addCypressTree(
+  seg: THREE.Group,
+  mats: MaterialLibrary,
+  x: number,
+  z: number,
+  height = 5.2,
+): void {
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.4, 8), mats.oakDark);
   trunk.position.set(x, 0.7, z);
-  const foliage1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, height * 0.75, 10), mats.cypressGreen);
-  foliage1.position.set(x, 1.2 + height * 0.35, z);
-  const foliage2 = new THREE.Mesh(new THREE.ConeGeometry(0.65, height * 0.45, 10), mats.cypressGreen);
-  foliage2.position.set(x, 1.5 + height * 0.62, z);
+  const foliage1 = new THREE.Mesh(
+    new THREE.ConeGeometry(0.95, height * 0.72, 10),
+    mats.cypressGreen,
+  );
+  foliage1.position.set(x, 1.2 + height * 0.34, z);
+  const foliage2 = new THREE.Mesh(
+    new THREE.ConeGeometry(0.65, height * 0.48, 10),
+    mats.cypressGreen,
+  );
+  foliage2.position.set(x, 1.55 + height * 0.62, z);
   seg.add(trunk, foliage1, foliage2);
+}
+
+function addVaultArch(
+  seg: THREE.Group,
+  mat: THREE.Material,
+  spanWidth: number,
+  baseY: number,
+  z: number,
+  thickness = 0.55,
+): void {
+  const archGroup = new THREE.Group();
+  const radius = spanWidth / 2;
+  const arc = new THREE.Mesh(
+    new THREE.TorusGeometry(radius, thickness * 0.52, 10, 22, Math.PI),
+    mat,
+  );
+  arc.position.set(0, baseY, z);
+  archGroup.add(arc);
+  seg.add(archGroup);
 }
 
 function addSanctuaryLamp(
@@ -1078,165 +1201,250 @@ function addSanctuaryLamp(
   y: number,
   z: number,
 ): void {
+  const lampGroup = new THREE.Group();
+  lampGroup.name = 'sway_lamp';
+  lampGroup.position.set(x, y + 1.0, z);
+
   const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 6), mats.brass);
-  chain.position.set(x, y + 0.5, z);
+  chain.position.set(0, -0.5, 0);
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.1, 0.2, 10), mats.brass);
-  bowl.position.set(x, y, z);
+  bowl.position.set(0, -1.0, 0);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.024, 6, 16), mats.gold);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(0, -0.92, 0);
   const glow = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), mats.candleFlame);
-  glow.position.set(x, y + 0.14, z);
-  seg.add(chain, bowl, glow);
+  glow.name = 'flicker_flame';
+  glow.position.set(0, -0.84, 0);
+  lampGroup.add(chain, bowl, ring, glow);
+  seg.add(lampGroup);
 }
 
 /**
- * Builds one of 10 distinct 3D environment segments matching each catechetical level
+ * Builds one of 10 distinct high-detail 3D environment segments matching each catechetical level
  */
-export function createEnvironmentSegment(theme: EnvironmentTheme, mats: MaterialLibrary): THREE.Group {
+export function createEnvironmentSegment(
+  theme: EnvironmentTheme,
+  mats: MaterialLibrary,
+): THREE.Group {
   const seg = new THREE.Group();
   const len = CORRIDOR_SEGMENT_LENGTH;
   const halfW = 4.65;
 
   switch (theme) {
-    // 1. KERIGMA: Camino de Emaús (Open golden-hour desert stone road, stone wayside arches, cypresses, amphorae)
+    // 1. KERIGMA: Camino de Emaús (Sunlit Judean stone road, wayside lantern shrines, dunes, cypresses)
     case 'desert_road': {
-      addLaneTracks(seg, mats, mats.sandRoad, mats.terracotta, mats.stoneTrim, len, mats.sandTerrain);
+      addLaneTracks(
+        seg,
+        mats,
+        mats.sandRoad,
+        mats.terracotta,
+        mats.stoneTrim,
+        len,
+        mats.sandTerrain,
+      );
       for (const side of [-1, 1]) {
-        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.34, len), mats.stoneTrim);
-        curb.position.set(side * (halfW + 0.15), 0.17, 0);
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.34, len), mats.stoneTrim);
+        curb.position.set(side * (halfW + 0.16), 0.17, 0);
         seg.add(curb);
 
-        // Roman/Judean milestone & clay amphora + wayside oil lantern post
-        const milestone = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 1.55, 10), mats.stone);
-        milestone.position.set(side * (halfW + 0.65), 0.77, -3);
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), mats.stoneTrim);
-        cap.position.set(side * (halfW + 0.65), 1.55, -3);
-        const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.75, 10), mats.terracotta);
-        jar.position.set(side * (halfW + 0.65), 0.37, 2.6);
+        // Wayside stone lantern shrine
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.65, 0.42), mats.stone);
+        post.position.set(side * (halfW + 0.72), 0.825, -3);
+        const lanternBox = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.24, 0.36, 8),
+          mats.candleFlame,
+        );
+        lanternBox.name = 'flicker_flame';
+        lanternBox.position.set(side * (halfW + 0.72), 1.82, -3);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.32, 4), mats.terracotta);
+        cap.rotation.y = Math.PI / 4;
+        cap.position.set(side * (halfW + 0.72), 2.15, -3);
 
-        // Distant desert sandstone arch pillar
-        const outerPillar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.2, 1.1), mats.stone);
-        outerPillar.position.set(side * (halfW + 7.5), 2.1, -2);
-        const outerBoulder = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 0), mats.sandRoad);
-        outerBoulder.position.set(side * (halfW + 10.5), 0.55, 3.0);
-        seg.add(milestone, cap, jar, outerPillar, outerBoulder);
+        // Clustered clay amphorae & desert sandstone dunes/boulders
+        const jar1 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.75, 10), mats.terracotta);
+        jar1.position.set(side * (halfW + 0.65), 0.37, 2.5);
+        const jar2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.52, 10), mats.stoneTrim);
+        jar2.position.set(side * (halfW + 1.05), 0.26, 2.9);
 
-        addCypressTree(seg, mats, side * (halfW + 2.6), -1.5, 5.6);
-        addCypressTree(seg, mats, side * (halfW + 5.8), 3.2, 4.6);
+        const dune = new THREE.Mesh(
+          new THREE.SphereGeometry(4.2, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
+          mats.sandTerrain,
+        );
+        dune.scale.set(1.4, 0.45, 1.8);
+        dune.position.set(side * (halfW + 11.5), -0.35, -1.5);
+
+        const ruinPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 4.4, 10), mats.stone);
+        ruinPillar.position.set(side * (halfW + 7.2), 2.2, -2.5);
+        const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5, 0), mats.sandRoad);
+        boulder.position.set(side * (halfW + 9.8), 0.55, 3.0);
+
+        seg.add(post, lanternBox, cap, jar1, jar2, dune, ruinPillar, boulder);
+        addCypressTree(seg, mats, side * (halfW + 2.7), -1.5, 5.8);
+        addCypressTree(seg, mats, side * (halfW + 5.6), 3.4, 4.9);
       }
       break;
     }
 
-    // 2. SACRAMENTOS: Nave Bautismal (Marble nave, stained glass, stone baptismal fonts, hanging sanctuary lamps)
+    // 2. SACRAMENTOS: Nave Bautismal (Arched rib vaults, stained-glass lancets, carved marble fonts)
     case 'baptistry_nave': {
       addLaneTracks(seg, mats, mats.floor, mats.carpet, mats.brass, len);
       for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.8, len), mats.stone);
-        wall.position.set(side * (halfW + 0.25), 3.4, 0);
-        const wainscot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.5, len), mats.oak);
-        wainscot.position.set(side * (halfW + 0.23), 0.75, 0);
-        const cornice = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, len), mats.stoneTrim);
-        cornice.position.set(side * (halfW + 0.18), 1.56, 0);
-        const windowFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.4, 2.2), mats.stoneTrim);
-        windowFrame.position.set(side * (halfW - 0.04), 3.7, 0);
-        const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.95), mats.stainedGlass);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.2, len), mats.stone);
+        wall.position.set(side * (halfW + 0.25), 3.6, 0);
+        const wainscot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.55, len), mats.oak);
+        wainscot.position.set(side * (halfW + 0.23), 0.775, 0);
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.22, len), mats.stoneTrim);
+        cornice.position.set(side * (halfW + 0.18), 1.62, 0);
+        const windowFrame = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6, 2.3), mats.stoneTrim);
+        windowFrame.position.set(side * (halfW - 0.04), 3.9, 0);
+        const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 3.15), mats.stainedGlass);
         glass.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
-        glass.position.set(side * (halfW - 0.14), 3.7, 0);
+        glass.position.set(side * (halfW - 0.15), 3.9, 0);
 
-        // Stone baptismal font / holy water basin
-        const fontPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.9, 10), mats.whiteMarble);
-        fontPedestal.position.set(side * (halfW - 0.55), 0.45, 2.2);
-        const fontBasin = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.34, 0.28, 12), mats.whiteMarble);
-        fontBasin.position.set(side * (halfW - 0.55), 0.98, 2.2);
-        const water = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 12), mats.waterPool);
-        water.position.set(side * (halfW - 0.55), 1.11, 2.2);
+        // Octagonal marble baptismal font with golden rim & glowing water
+        const fontPedestal = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.34, 0.9, 8),
+          mats.whiteMarble,
+        );
+        fontPedestal.position.set(side * (halfW - 0.58), 0.45, 2.2);
+        const fontBasin = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.54, 0.36, 0.3, 8),
+          mats.whiteMarble,
+        );
+        fontBasin.position.set(side * (halfW - 0.58), 1.0, 2.2);
+        const fontRim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.52, 0.035, 6, 16),
+          mats.gold,
+        );
+        fontRim.rotation.x = Math.PI / 2;
+        fontRim.position.set(side * (halfW - 0.58), 1.15, 2.2);
+        const water = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.04, 12), mats.waterPool);
+        water.position.set(side * (halfW - 0.58), 1.13, 2.2);
 
-        const col = new THREE.Mesh(new THREE.BoxGeometry(0.62, 6.2, 0.68), mats.stoneTrim);
-        col.position.set(side * (halfW - 0.2), 3.1, -len / 2);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 5.2, 12), mats.stoneTrim);
+        col.position.set(side * (halfW - 0.22), 2.6, -len / 2);
         const colCap = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.28, 0.88), mats.gold);
-        colCap.position.set(side * (halfW - 0.2), 5.9, -len / 2);
+        colCap.position.set(side * (halfW - 0.22), 5.25, -len / 2);
 
-        seg.add(wall, wainscot, cornice, windowFrame, glass, fontPedestal, fontBasin, water, col, colCap);
-        addSanctuaryLamp(seg, mats, side * (halfW - 1.05), 4.7, 0);
+        seg.add(
+          wall,
+          wainscot,
+          cornice,
+          windowFrame,
+          glass,
+          fontPedestal,
+          fontBasin,
+          fontRim,
+          water,
+          col,
+          colCap,
+        );
+        addSanctuaryLamp(seg, mats, side * (halfW - 1.05), 4.6, 0);
       }
-      const arch = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.5, 0.75, 0.68), mats.stoneTrim);
-      arch.position.set(0, 6.25, -len / 2);
-      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 + 0.6, len), mats.oakDark);
-      ceiling.rotation.x = Math.PI / 2;
-      ceiling.position.set(0, 6.65, 0);
-      seg.add(arch, ceiling);
+      addVaultArch(seg, mats.stoneTrim, halfW * 2 - 0.4, 5.25, -len / 2, 0.52);
+      const vaultRoof = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 + 0.8, len), mats.oakDark);
+      vaultRoof.rotation.x = Math.PI / 2;
+      vaultRoof.position.set(0, 7.2, 0);
+      seg.add(vaultRoof);
       break;
     }
 
-    // 3. MANDAMIENTOS Y MORAL: Claustro de los Naranjos (Open-air sunny courtyard, tiled cloister eaves, orange trees)
+    // 3. MANDAMIENTOS Y MORAL: Claustro de los Naranjos (Arched colonnade, tiled terracotta roof, orange grove)
     case 'cloister_courtyard': {
       addLaneTracks(seg, mats, mats.floor, mats.stoneTrim, mats.brass, len, mats.grassTerrain);
       for (const side of [-1, 1]) {
         for (const pz of [-4, 2]) {
-          const base = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.3, 0.66), mats.stoneTrim);
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.3, 0.68), mats.stoneTrim);
           base.position.set(side * (halfW + 0.15), 0.78, pz);
-          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 3.3, 10), mats.stoneTrim);
+          const pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.28, 3.2, 12),
+            mats.whiteMarble,
+          );
           pillar.position.set(side * (halfW + 0.15), 2.3, pz);
           const capital = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.26, 0.68), mats.stone);
           capital.position.set(side * (halfW + 0.15), 3.92, pz);
           seg.add(base, pillar, capital);
         }
-        const arcadeLintel = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, len), mats.stone);
-        arcadeLintel.position.set(side * (halfW + 0.15), 4.25, 0);
-        const roofEave = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.24, len), mats.terracotta);
-        roofEave.position.set(side * (halfW + 0.65), 4.62, 0);
-        roofEave.rotation.z = side * -0.18;
+
+        // Curved arcade arch between cloister columns along Z
+        const archRing = new THREE.Mesh(
+          new THREE.TorusGeometry(2.75, 0.22, 8, 16, Math.PI),
+          mats.stoneTrim,
+        );
+        archRing.rotation.y = Math.PI / 2;
+        archRing.position.set(side * (halfW + 0.15), 3.7, -1);
+        seg.add(archRing);
+
+        const arcadeLintel = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.5, len), mats.stone);
+        arcadeLintel.position.set(side * (halfW + 0.15), 4.4, 0);
+        const roofEave = new THREE.Mesh(
+          new THREE.BoxGeometry(2.05, 0.24, len),
+          mats.terracotta,
+        );
+        roofEave.position.set(side * (halfW + 0.72), 4.78, 0);
+        roofEave.rotation.z = side * -0.22;
         const lowParapet = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.72, len), mats.stoneTrim);
         lowParapet.position.set(side * (halfW + 0.15), 0.36, 0);
         seg.add(arcadeLintel, roofEave, lowParapet);
 
-        // Orange tree in stone planter outside arcade
-        const planter = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 1.4), mats.terracotta);
-        planter.position.set(side * (halfW + 2.4), 0.275, -1);
+        // Lush orange tree in terracotta planter outside arcade
+        const planter = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.55, 1.45), mats.terracotta);
+        planter.position.set(side * (halfW + 2.45), 0.275, -1);
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.6, 8), mats.oakDark);
-        trunk.position.set(side * (halfW + 2.4), 1.2, -1);
-        const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.18, 10, 10), mats.cypressGreen);
-        canopy.position.set(side * (halfW + 2.4), 2.5, -1);
+        trunk.position.set(side * (halfW + 2.45), 1.2, -1);
+        const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.22, 12, 10), mats.cypressGreen);
+        canopy.position.set(side * (halfW + 2.45), 2.55, -1);
         seg.add(planter, trunk, canopy);
         for (const [ox, oy, oz] of [
-          [0.5, 2.35, 0.4],
-          [-0.45, 2.65, -0.35],
-          [0.2, 2.95, -0.5],
-          [-0.25, 2.15, 0.55],
+          [0.52, 2.38, 0.42],
+          [-0.48, 2.68, -0.35],
+          [0.22, 2.98, -0.52],
+          [-0.25, 2.18, 0.55],
+          [0.05, 2.45, 0.68],
         ]) {
           const orange = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), mats.orangeFruit);
-          orange.position.set(side * (halfW + 2.4) + ox, oy, -1 + oz);
+          orange.position.set(side * (halfW + 2.45) + ox, oy, -1 + oz);
           seg.add(orange);
         }
 
-        addCypressTree(seg, mats, side * (halfW + 6.4), 3.0, 5.2);
+        addCypressTree(seg, mats, side * (halfW + 6.4), 3.0, 5.4);
       }
       break;
     }
 
-    // 4. SAGRADA ESCRITURA: Gran Scriptorium (Tall oak bookshelves filled with sacred codices, lamps & hanging lanterns)
+    // 4. SAGRADA ESCRITURA: Gran Scriptorium (Vaulted oak gallery, tall codex bays, brass ladders & reading lamps)
     case 'scriptorium_gallery': {
       addLaneTracks(seg, mats, mats.oak, mats.carpet, mats.gold, len);
       const bookMats = [mats.bookCrimson, mats.bookNavy, mats.bookBlack, mats.paper];
       for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.8, len), mats.oakDark);
-        wall.position.set(side * (halfW + 0.35), 3.4, 0);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.0, len), mats.oakDark);
+        wall.position.set(side * (halfW + 0.35), 3.5, 0);
         seg.add(wall);
 
-        // Towering oak bookcase bays + carved gold cornice
-        const bookcaseBack = new THREE.Mesh(new THREE.BoxGeometry(0.65, 5.4, len - 1.2), mats.oak);
+        const bookcaseBack = new THREE.Mesh(
+          new THREE.BoxGeometry(0.65, 5.4, len - 1.2),
+          mats.oak,
+        );
         bookcaseBack.position.set(side * (halfW - 0.1), 2.7, 0);
-        const topCrown = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.25, len - 1.0), mats.gold);
+        const topCrown = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.25, len - 1.0),
+          mats.gold,
+        );
         topCrown.position.set(side * (halfW - 0.2), 5.5, 0);
         seg.add(bookcaseBack, topCrown);
 
         for (let shelfIdx = 0; shelfIdx < 4; shelfIdx++) {
           const sy = 0.8 + shelfIdx * 1.25;
-          const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.1, len - 1.2), mats.oakDark);
+          const shelf = new THREE.Mesh(
+            new THREE.BoxGeometry(0.85, 0.1, len - 1.2),
+            mats.oakDark,
+          );
           shelf.position.set(side * (halfW - 0.2), sy, 0);
           seg.add(shelf);
 
           for (let b = -4; b <= 4; b += 2) {
             const bookBlock = new THREE.Mesh(
-              new THREE.BoxGeometry(0.52, 0.82, 1.35),
+              new THREE.BoxGeometry(0.52, 0.78 + ((Math.abs(b) + shelfIdx) % 2) * 0.14, 1.35),
               bookMats[(Math.abs(b) + shelfIdx) % bookMats.length],
             );
             bookBlock.position.set(side * (halfW - 0.22), sy + 0.46, b * 1.05);
@@ -1244,188 +1452,252 @@ export function createEnvironmentSegment(theme: EnvironmentTheme, mats: Material
           }
         }
 
+        // Brass library ladder rail & leaning stile
+        const ladderRail = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.035, 0.035, len - 1.4, 8),
+          mats.brass,
+        );
+        ladderRail.rotation.x = Math.PI / 2;
+        ladderRail.position.set(side * (halfW - 0.72), 4.65, 0);
+        seg.add(ladderRail);
+
+        for (const railX of [-0.18, 0.18]) {
+          const stile = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.03, 0.03, 4.7, 8),
+            mats.oak,
+          );
+          stile.position.set(side * (halfW - 0.88), 2.35, 2.4 + railX);
+          stile.rotation.z = side * -0.07;
+          seg.add(stile);
+        }
+
         const brassLamp = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.26, 10), mats.brass);
-        brassLamp.position.set(side * (halfW - 0.85), 3.6, -len / 2 + 1.2);
+        brassLamp.position.set(side * (halfW - 0.9), 3.6, -len / 2 + 1.2);
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), mats.candleFlame);
-        bulb.position.set(side * (halfW - 0.85), 3.45, -len / 2 + 1.2);
+        bulb.name = 'flicker_flame';
+        bulb.position.set(side * (halfW - 0.9), 3.45, -len / 2 + 1.2);
         seg.add(brassLamp, bulb);
       }
       addSanctuaryLamp(seg, mats, 0, 5.1, 0);
-      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 + 0.6, len), mats.oakDark);
+      addVaultArch(seg, mats.oak, halfW * 2 - 0.4, 5.35, -len / 2, 0.48);
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 + 0.8, len), mats.oakDark);
       ceiling.rotation.x = Math.PI / 2;
-      ceiling.position.set(0, 6.65, 0);
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.5, 0.65, 0.65), mats.oak);
-      beam.position.set(0, 6.3, -len / 2);
-      seg.add(ceiling, beam);
+      ceiling.position.set(0, 7.0, 0);
+      seg.add(ceiling);
       break;
     }
 
-    // 5. LITURGIA: Presbiterio de Vísperas (Candlelit dark marble, purple liturgical banners, tall candelabra, hanging censer)
+    // 5. LITURGIA: Presbiterio de Vísperas (Candlelit dark marble, gilded arches, purple liturgical banners)
     case 'candle_sanctuary': {
       addLaneTracks(seg, mats, mats.darkMarble, mats.purpleVelvet, mats.gold, len);
       for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.8, len), mats.darkMarble);
-        wall.position.set(side * (halfW + 0.25), 3.4, 0);
-        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.5, 0.6), mats.stoneTrim);
-        pilaster.position.set(side * (halfW - 0.15), 3.25, -len / 2);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.2, len), mats.darkMarble);
+        wall.position.set(side * (halfW + 0.25), 3.6, 0);
+        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.55, 5.4, 0.6), mats.stoneTrim);
+        pilaster.position.set(side * (halfW - 0.15), 2.7, -len / 2);
         const banner = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.6, 1.6), mats.purpleVelvet);
         banner.position.set(side * (halfW - 0.1), 3.6, 0);
         const bannerTrim = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 1.68), mats.gold);
         bannerTrim.position.set(side * (halfW - 0.1), 1.85, 0);
+        const bannerCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.14), mats.gold);
+        bannerCrossV.position.set(side * (halfW - 0.12), 3.8, 0);
+        const bannerCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.56), mats.gold);
+        bannerCrossH.position.set(side * (halfW - 0.12), 4.0, 0);
 
-        // Tall standing 3-candle liturgical candelabrum
         for (const cz of [-3, 3]) {
-          const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.22, 1.9, 10), mats.brass);
+          const stand = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.22, 1.9, 10),
+            mats.brass,
+          );
           stand.position.set(side * (halfW - 0.55), 0.95, cz);
           const crossbar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.72), mats.brass);
           crossbar.position.set(side * (halfW - 0.55), 1.9, cz);
           seg.add(stand, crossbar);
           for (const dz of [-0.26, 0, 0.26]) {
-            const cBody = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.34, 8), mats.paper);
+            const cBody = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.045, 0.045, 0.34, 8),
+              mats.paper,
+            );
             cBody.position.set(side * (halfW - 0.55), 2.1, cz + dz);
             const flame = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 8), mats.candleFlame);
+            flame.name = 'flicker_flame';
             flame.position.set(side * (halfW - 0.55), 2.34, cz + dz);
             seg.add(cBody, flame);
           }
         }
-        seg.add(wall, pilaster, banner, bannerTrim);
+        seg.add(wall, pilaster, banner, bannerTrim, bannerCrossV, bannerCrossH);
       }
       addSanctuaryLamp(seg, mats, 0, 5.1, 0);
-      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 + 0.6, len), mats.darkMarble);
+      addVaultArch(seg, mats.gold, halfW * 2 - 0.4, 5.3, -len / 2, 0.44);
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 + 0.8, len), mats.darkMarble);
       ceiling.rotation.x = Math.PI / 2;
-      ceiling.position.set(0, 6.65, 0);
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.5, 0.6, 0.6), mats.gold);
-      rib.position.set(0, 6.3, -len / 2);
-      seg.add(ceiling, rib);
+      ceiling.position.set(0, 7.1, 0);
+      seg.add(ceiling);
       break;
     }
 
-    // 6. DOGMAS MARIANOS: Basílica Mariana Celestial (White alabaster marble, lapis blue runner & dome)
+    // 6. DOGMAS MARIANOS: Basílica Mariana Celestial (Veined marble columns, starry lapis vault, lily urns)
     case 'marian_basilica': {
       addLaneTracks(seg, mats, mats.whiteMarble, mats.lapisBlue, mats.gold, len);
       for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.8, len), mats.whiteMarble);
-        wall.position.set(side * (halfW + 0.25), 3.4, 0);
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 6.2, 14), mats.whiteMarble);
-        col.position.set(side * (halfW - 0.22), 3.1, -len / 2);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.2, len), mats.whiteMarble);
+        wall.position.set(side * (halfW + 0.25), 3.6, 0);
+        const col = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.36, 5.3, 14),
+          mats.whiteMarble,
+        );
+        col.position.set(side * (halfW - 0.22), 2.65, -len / 2);
         const cap = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.3, 0.82), mats.gold);
-        cap.position.set(side * (halfW - 0.22), 6.05, -len / 2);
+        cap.position.set(side * (halfW - 0.22), 5.35, -len / 2);
 
-        const niche = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 3.0), mats.lapisBlue);
+        const niche = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 3.0), mats.lapisVault);
         niche.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
-        niche.position.set(side * (halfW - 0.04), 3.5, 0);
+        niche.position.set(side * (halfW - 0.05), 3.5, 0);
         const nicheFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.2, 1.95), mats.gold);
         nicheFrame.position.set(side * (halfW - 0.02), 3.5, 0);
 
-        // White marble floral urn
-        const urn = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.22, 0.9, 12), mats.whiteMarble);
+        const urn = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.38, 0.22, 0.9, 12),
+          mats.whiteMarble,
+        );
         urn.position.set(side * (halfW - 0.52), 0.45, 2.0);
         const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), mats.paper);
         bloom.position.set(side * (halfW - 0.52), 1.02, 2.0);
 
         seg.add(wall, col, cap, nicheFrame, niche, urn, bloom);
       }
-      addSanctuaryLamp(seg, mats, 0, 5.2, 0);
-      const vault = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 + 0.6, len), mats.lapisBlue);
+      addSanctuaryLamp(seg, mats, 0, 5.1, 0);
+      addVaultArch(seg, mats.whiteMarble, halfW * 2 - 0.4, 5.35, -len / 2, 0.52);
+      const vault = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 + 0.8, len), mats.lapisVault);
       vault.rotation.x = Math.PI / 2;
-      vault.position.set(0, 6.65, 0);
-      const arch = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.5, 0.65, 0.65), mats.whiteMarble);
-      arch.position.set(0, 6.3, -len / 2);
-      seg.add(vault, arch);
+      vault.position.set(0, 7.15, 0);
+      seg.add(vault);
       break;
     }
 
-    // 7. FILOSOFÍA ARISTOTÉLICO-TOMISTA: Pórtico de Aquino (Open-air classical marble colonnade & geometric plinths)
+    // 7. FILOSOFÍA ARISTOTÉLICO-TOMISTA: Pórtico de Aquino (Classical marble portico & rotating armillary spheres)
     case 'athenian_portico': {
-      addLaneTracks(seg, mats, mats.whiteMarble, mats.stoneTrim, mats.gold, len, mats.grassTerrain);
+      addLaneTracks(
+        seg,
+        mats,
+        mats.whiteMarble,
+        mats.stoneTrim,
+        mats.gold,
+        len,
+        mats.grassTerrain,
+      );
       for (const side of [-1, 1]) {
+        const stylobate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.26, len), mats.stoneTrim);
+        stylobate.position.set(side * (halfW + 0.25), 0.13, 0);
+        seg.add(stylobate);
+
         for (const cz of [-4.5, 1.5]) {
-          const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.9), mats.whiteMarble);
-          plinth.position.set(side * (halfW + 0.25), 0.175, cz);
-          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 4.4, 12), mats.whiteMarble);
-          shaft.position.set(side * (halfW + 0.25), 2.55, cz);
-          const abacus = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.95), mats.stoneTrim);
-          abacus.position.set(side * (halfW + 0.25), 4.88, cz);
+          const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.32, 0.92), mats.whiteMarble);
+          plinth.position.set(side * (halfW + 0.25), 0.36, cz);
+          const shaft = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.28, 0.35, 4.3, 14),
+            mats.whiteMarble,
+          );
+          shaft.position.set(side * (halfW + 0.25), 2.65, cz);
+          const abacus = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.28, 0.98), mats.stoneTrim);
+          abacus.position.set(side * (halfW + 0.25), 4.92, cz);
           seg.add(plinth, shaft, abacus);
         }
-        const entablature = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, len), mats.whiteMarble);
-        entablature.position.set(side * (halfW + 0.25), 5.34, 0);
+        const entablature = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.65, len),
+          mats.whiteMarble,
+        );
+        entablature.position.set(side * (halfW + 0.25), 5.38, 0);
         const goldFrieze = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, len), mats.gold);
-        goldFrieze.position.set(side * (halfW + 0.25), 5.1, 0);
+        goldFrieze.position.set(side * (halfW + 0.25), 5.12, 0);
         seg.add(entablature, goldFrieze);
 
         // Philosophical brass armillary sphere on marble pedestal
         const ped = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.15, 0.85), mats.stoneTrim);
         ped.position.set(side * (halfW + 2.2), 0.575, -1.5);
+        const armillaryGroup = new THREE.Group();
+        armillaryGroup.name = 'spin_armillary';
+        armillaryGroup.position.set(side * (halfW + 2.2), 1.65, -1.5);
         const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 8, 20), mats.brass);
-        ring1.position.set(side * (halfW + 2.2), 1.65, -1.5);
         const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 8, 20), mats.gold);
         ring2.rotation.y = Math.PI / 2;
-        ring2.position.set(side * (halfW + 2.2), 1.65, -1.5);
-        const coreSphere = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), mats.lapisBlue);
-        coreSphere.position.set(side * (halfW + 2.2), 1.65, -1.5);
-        seg.add(ped, ring1, ring2, coreSphere);
+        const coreSphere = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), mats.lapisBlue);
+        armillaryGroup.add(ring1, ring2, coreSphere);
+        seg.add(ped, armillaryGroup);
 
         addCypressTree(seg, mats, side * (halfW + 5.2), 3.0, 5.6);
       }
       break;
     }
 
-    // 8. TEOLOGÍA CATÓLICA: Galería Alta Gótica (High-gothic stained glass & crimson liturgical tapestries)
+    // 8. TEOLOGÍA CATÓLICA: Galería Alta Gótica (Soaring pointed gothic ribs, stained-glass rose & lancets)
     case 'cathedral_catwalk': {
       addLaneTracks(seg, mats, mats.floor, mats.crimsonVelvet, mats.gold, len);
       for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.2, len), mats.darkMarble);
-        wall.position.set(side * (halfW + 0.25), 3.6, 0);
-        const glassFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.45, 2.85), mats.stoneTrim);
-        glassFrame.position.set(side * (halfW - 0.02), 4.0, 0);
-        const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 4.15), mats.stainedGlass);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.6, len), mats.darkMarble);
+        wall.position.set(side * (halfW + 0.25), 3.8, 0);
+        const glassFrame = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4.55, 2.9), mats.stoneTrim);
+        glassFrame.position.set(side * (halfW - 0.02), 4.1, 0);
+        const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 4.2), mats.stainedGlass);
         glass.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
-        glass.position.set(side * (halfW - 0.12), 4.0, 0);
+        glass.position.set(side * (halfW - 0.14), 4.1, 0);
         const tapestry = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.2, 1.4), mats.crimsonVelvet);
         tapestry.position.set(side * (halfW - 0.14), 1.25, 3.2);
         const tapestryTrim = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 1.44), mats.gold);
         tapestryTrim.position.set(side * (halfW - 0.14), 0.2, 3.2);
-        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.66, 6.8, 0.66), mats.stoneTrim);
-        pillar.position.set(side * (halfW - 0.2), 3.4, -len / 2);
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 5.6, 8), mats.stoneTrim);
+        pillar.position.set(side * (halfW - 0.2), 2.8, -len / 2);
         seg.add(wall, glassFrame, glass, tapestry, tapestryTrim, pillar);
       }
-      addSanctuaryLamp(seg, mats, 0, 5.3, 0);
-      const arch = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.5, 0.8, 0.66), mats.stoneTrim);
-      arch.position.set(0, 6.65, -len / 2);
-      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 + 0.6, len), mats.darkMarble);
+      addSanctuaryLamp(seg, mats, 0, 5.4, 0);
+      addVaultArch(seg, mats.stoneTrim, halfW * 2 - 0.4, 5.5, -len / 2, 0.5);
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2 + 0.8, len), mats.darkMarble);
       ceiling.rotation.x = Math.PI / 2;
-      ceiling.position.set(0, 7.05, 0);
-      seg.add(arch, ceiling);
+      ceiling.position.set(0, 7.5, 0);
+      seg.add(ceiling);
       break;
     }
 
-    // 9. HISTORIA DE LA IGLESIA: Vía Romana (Basalt cobble road, Roman brick arches & blazing braziers)
+    // 9. HISTORIA DE LA IGLESIA: Vía Romana (Basalt cobbles, Roman brick arcade arches, blazing braziers)
     case 'roman_via': {
-      addLaneTracks(seg, mats, mats.cobbleRoad, mats.romanBrick, mats.stoneTrim, len, mats.grassTerrain);
+      addLaneTracks(
+        seg,
+        mats,
+        mats.cobbleRoad,
+        mats.romanBrick,
+        mats.stoneTrim,
+        len,
+        mats.grassTerrain,
+      );
       for (const side of [-1, 1]) {
         const brickWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.6, 3.2), mats.romanBrick);
         brickWall.position.set(side * (halfW + 0.5), 1.8, -3);
         const brickWall2 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.6, 3.2), mats.romanBrick);
         brickWall2.position.set(side * (halfW + 0.5), 1.8, 3);
-        const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.9, len), mats.stoneTrim);
-        lintel.position.set(side * (halfW + 0.5), 4.0, 0);
+        const archHalf = new THREE.Mesh(
+          new THREE.TorusGeometry(1.4, 0.32, 8, 14, Math.PI),
+          mats.romanBrick,
+        );
+        archHalf.rotation.y = Math.PI / 2;
+        archHalf.position.set(side * (halfW + 0.5), 2.9, 0);
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, len), mats.stoneTrim);
+        lintel.position.set(side * (halfW + 0.5), 4.1, 0);
         const crest = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.25, len), mats.romanBrick);
-        crest.position.set(side * (halfW + 0.5), 4.55, 0);
+        crest.position.set(side * (halfW + 0.5), 4.58, 0);
 
-        // Roman torch brazier
-        const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.18, 1.35, 10), mats.brass);
+        const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.18, 1.35, 10), mats.brass);
         brazier.position.set(side * (halfW - 0.35), 0.675, 0);
-        const fire = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.48, 8), mats.candleFlame);
-        fire.position.set(side * (halfW - 0.35), 1.55, 0);
+        const fire = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.52, 8), mats.candleFlame);
+        fire.name = 'flicker_flame';
+        fire.position.set(side * (halfW - 0.35), 1.56, 0);
 
-        seg.add(brickWall, brickWall2, lintel, crest, brazier, fire);
+        seg.add(brickWall, brickWall2, archHalf, lintel, crest, brazier, fire);
         addCypressTree(seg, mats, side * (halfW + 3.2), 0, 5.8);
       }
       break;
     }
 
-    // 10. APOSTOLADO Y MISIÓN: Plaza Misionera (Grand open plaza, wooden mission crosses, festive banners & garlands)
+    // 10. APOSTOLADO Y MISIÓN: Plaza Misionera (Grand mission plaza, wooden mission crosses, festive banners)
     case 'mission_plaza': {
       addLaneTracks(seg, mats, mats.floor, mats.crimsonVelvet, mats.gold, len, mats.sandTerrain);
       for (const side of [-1, 1]) {
@@ -1438,7 +1710,6 @@ export function createEnvironmentSegment(theme: EnvironmentTheme, mats: Material
         const bannerGold = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.25, 0.88), mats.gold);
         bannerGold.position.set(side * (halfW + 0.3), 2.5, -1.9);
 
-        // Tall wooden mission cross overlooking the plaza
         const ped = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 0.95), mats.stoneTrim);
         ped.position.set(side * (halfW + 2.2), 0.225, 2.5);
         const crossPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.6, 0.24), mats.oakDark);
@@ -1449,16 +1720,141 @@ export function createEnvironmentSegment(theme: EnvironmentTheme, mats: Material
         seg.add(pole, finial, banner, bannerGold, ped, crossPost, crossArm);
         addCypressTree(seg, mats, side * (halfW + 4.8), -3.5, 4.8);
       }
-      // Overhead festive pennant beam spanning high above plaza
-      const bannerCord = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, halfW * 2 + 0.6, 6), mats.gold);
+      const bannerCord = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.025, halfW * 2 + 0.6, 6),
+        mats.gold,
+      );
       bannerCord.rotation.z = Math.PI / 2;
       bannerCord.position.set(0, 4.85, -2.5);
       seg.add(bannerCord);
+
+      for (const px of [-3.2, -1.6, 0, 1.6, 3.2]) {
+        const pennant = new THREE.Mesh(
+          new THREE.ConeGeometry(0.26, 0.52, 3),
+          Math.abs(px) === 1.6 ? mats.gold : mats.crimsonVelvet,
+        );
+        pennant.rotation.x = Math.PI;
+        pennant.position.set(px, 4.58, -2.5);
+        seg.add(pennant);
+      }
       break;
     }
   }
 
   return seg;
+}
+
+/**
+ * Builds a monumental far-horizon sacred landmark at z = -88 tailored to each level
+ */
+export function createLevelHorizonLandmark(
+  theme: EnvironmentTheme,
+  mats: MaterialLibrary,
+): THREE.Group {
+  const g = new THREE.Group();
+
+  switch (theme) {
+    case 'desert_road': {
+      // Distant Judean sunlit arch & twin hilltop mesas
+      const mesaL = new THREE.Mesh(new THREE.ConeGeometry(16, 15, 7), mats.sandRoad);
+      mesaL.position.set(-22, 7.5, -6);
+      const mesaR = new THREE.Mesh(new THREE.ConeGeometry(14, 13, 7), mats.sandRoad);
+      mesaR.position.set(22, 6.5, -6);
+      const sunGateL = new THREE.Mesh(new THREE.BoxGeometry(2.2, 9, 2.2), mats.stoneTrim);
+      sunGateL.position.set(-4.2, 4.5, 0);
+      const sunGateR = new THREE.Mesh(new THREE.BoxGeometry(2.2, 9, 2.2), mats.stoneTrim);
+      sunGateR.position.set(4.2, 4.5, 0);
+      const sunArch = new THREE.Mesh(new THREE.TorusGeometry(4.2, 1.1, 10, 20, Math.PI), mats.stoneTrim);
+      sunArch.position.set(0, 8.8, 0);
+      g.add(mesaL, mesaR, sunGateL, sunGateR, sunArch);
+      break;
+    }
+
+    case 'baptistry_nave':
+    case 'marian_basilica':
+    case 'cathedral_catwalk': {
+      // Grand Cathedral Sanctuary Apse + Rose Window + Dome/Spire
+      const apseMat = theme === 'marian_basilica' ? mats.whiteMarble : mats.stoneTrim;
+      const domeMat = theme === 'marian_basilica' ? mats.lapisBlue : mats.gold;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(10, 12, 4), apseMat);
+      tower.position.set(0, 6, 0);
+      const rose = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.6, 24), mats.stainedGlass);
+      rose.rotation.x = Math.PI / 2;
+      rose.position.set(0, 7.2, 2.1);
+      const roseRim = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.25, 10, 28), mats.gold);
+      roseRim.position.set(0, 7.2, 2.2);
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(4.4, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        domeMat,
+      );
+      dome.position.set(0, 12, 0);
+      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.2, 0.4), mats.gold);
+      crossV.position.set(0, 17.5, 0);
+      const crossH = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 0.4), mats.gold);
+      crossH.position.set(0, 18.2, 0);
+      g.add(tower, rose, roseRim, dome, crossV, crossH);
+      break;
+    }
+
+    case 'athenian_portico': {
+      // Classical Temple Pediment of Aquinas
+      const base = new THREE.Mesh(new THREE.BoxGeometry(14, 1.2, 4), mats.whiteMarble);
+      base.position.set(0, 0.6, 0);
+      for (const cx of [-5, -2.5, 0, 2.5, 5]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 7.5, 12), mats.whiteMarble);
+        col.position.set(cx, 4.95, 0);
+        g.add(col);
+      }
+      const frieze = new THREE.Mesh(new THREE.BoxGeometry(13.5, 1.2, 3), mats.gold);
+      frieze.position.set(0, 9.2, 0);
+      const pediment = new THREE.Mesh(new THREE.ConeGeometry(9.6, 3.8, 3), mats.whiteMarble);
+      pediment.rotation.y = Math.PI / 2;
+      pediment.rotation.z = 0;
+      pediment.scale.set(0.35, 1, 1.45);
+      pediment.position.set(0, 11.4, 0);
+      g.add(base, frieze, pediment);
+      break;
+    }
+
+    case 'roman_via': {
+      // Monumental Roman Triumphal Arch
+      for (const sx of [-4.8, 4.8]) {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(3.2, 9.5, 3.2), mats.romanBrick);
+        pier.position.set(sx, 4.75, 0);
+        g.add(pier);
+      }
+      const attic = new THREE.Mesh(new THREE.BoxGeometry(13.8, 3.0, 3.4), mats.stoneTrim);
+      attic.position.set(0, 10.6, 0);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(3.5, 0.9, 10, 18, Math.PI), mats.romanBrick);
+      arch.position.set(0, 7.2, 0);
+      g.add(attic, arch);
+      break;
+    }
+
+    default: {
+      // Grand Luminous Altar Cross & Bell-Gable Arch (Cloister, Scriptorium, Sanctuary, Mission Plaza)
+      const hill = new THREE.Mesh(
+        new THREE.SphereGeometry(14, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.4),
+        theme === 'cloister_courtyard' ? mats.grassTerrain : mats.stoneTrim,
+      );
+      hill.scale.set(1.6, 0.35, 0.8);
+      hill.position.set(0, -0.5, 0);
+      const pillarL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 10, 1.4), mats.stoneTrim);
+      pillarL.position.set(-3.6, 5, 0);
+      const pillarR = new THREE.Mesh(new THREE.BoxGeometry(1.4, 10, 1.4), mats.stoneTrim);
+      pillarR.position.set(3.6, 5, 0);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.4, 1.6), mats.gold);
+      beam.position.set(0, 10.2, 0);
+      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.65, 5.2, 0.65), mats.gold);
+      crossV.position.set(0, 13.4, 0);
+      const crossH = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.65, 0.65), mats.gold);
+      crossH.position.set(0, 14.3, 0);
+      g.add(hill, pillarL, pillarR, beam, crossV, crossH);
+      break;
+    }
+  }
+
+  return g;
 }
 
 function buildPewLow(mats: MaterialLibrary): THREE.Group {
@@ -1768,7 +2164,7 @@ export function createObjectSkinShowcaseGroup(mats: MaterialLibrary): THREE.Grou
 }
 
 /**
- * Builds a distinctive 3D celebratory emblem tailored to each of the 10 catechetical levels
+ * Builds a rich multi-part celebratory emblem + radiating floor pedestal tailored to each of the 10 levels
  */
 export function createLevelVictoryEmblem(levelId: number, mats: MaterialLibrary): THREE.Group {
   const root = new THREE.Group();
@@ -1784,8 +2180,24 @@ export function createLevelVictoryEmblem(levelId: number, mats: MaterialLibrary)
   pulseGroup.name = 'victory_pulse';
   root.add(pulseGroup);
 
+  const stageGroup = new THREE.Group();
+  stageGroup.name = 'victory_stage';
+  stageGroup.position.y = -2.5;
+  const stageRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.45, 0.05, 8, 32),
+    mats.gold,
+  );
+  stageRing.rotation.x = Math.PI / 2;
+  const stageRingInner = new THREE.Mesh(
+    new THREE.TorusGeometry(1.05, 0.035, 8, 28),
+    mats.brass,
+  );
+  stageRingInner.rotation.x = Math.PI / 2;
+  stageGroup.add(stageRing, stageRingInner);
+  root.add(stageGroup);
+
   switch (levelId) {
-    // 1. Kerigma: Pentecostal Flame & Golden Solar Halo
+    // 1. Kerigma: Pentecostal Flame, Emmaus Cross & Golden Solar Rays
     case 1: {
       const sunHalo = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.05, 12, 32), mats.gold);
       const innerHalo = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.035, 10, 28), mats.brass);
@@ -1799,18 +2211,22 @@ export function createLevelVictoryEmblem(levelId: number, mats: MaterialLibrary)
       const rightFlame = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.58, 10), mats.candleFlame);
       rightFlame.position.set(0.28, -0.02, 0);
       rightFlame.rotation.z = -0.25;
-      pulseGroup.add(centerFlame, leftFlame, rightFlame);
+      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.06), mats.gold);
+      crossV.position.set(0, -0.35, 0.14);
+      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.06), mats.gold);
+      crossH.position.set(0, -0.24, 0.14);
+      pulseGroup.add(centerFlame, leftFlame, rightFlame, crossV, crossH);
 
-      for (let i = 0; i < 8; i++) {
-        const angle = (i / 8) * Math.PI * 2;
+      for (let i = 0; i < 10; i++) {
+        const angle = (i / 10) * Math.PI * 2;
         const ray = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), mats.gold);
-        ray.position.set(Math.cos(angle) * 1.16, Math.sin(angle) * 1.16, 0);
+        ray.position.set(Math.cos(angle) * 1.18, Math.sin(angle) * 1.18, 0);
         orbitGroup.add(ray);
       }
       break;
     }
 
-    // 2. Sacramentos: Crown of Seven Luminous Sacramental Orbs + Chalice Core
+    // 2. Sacramentos: Crown of Seven Luminous Sacramental Orbs + Eucharistic Chalice
     case 2: {
       const chaliceFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.34, 0.48, 14), mats.gold);
       chaliceFoot.position.y = -0.25;
@@ -1834,12 +2250,15 @@ export function createLevelVictoryEmblem(levelId: number, mats: MaterialLibrary)
       break;
     }
 
-    // 3. Mandamientos y Moral: Twin Golden Decalogue Tablets & Laurel Halo
+    // 3. Mandamientos y Moral: Twin Golden Decalogue Tablets & Virtue Laurel Wreath
     case 3: {
       for (const sx of [-0.28, 0.28]) {
         const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.1), mats.whiteMarble);
         tablet.position.set(sx, 0, 0);
-        const topArc = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.1, 14), mats.whiteMarble);
+        const topArc = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.23, 0.23, 0.1, 14),
+          mats.whiteMarble,
+        );
         topArc.rotation.x = Math.PI / 2;
         topArc.position.set(sx, 0.36, 0);
         const border = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.76, 0.06), mats.gold);
@@ -1849,10 +2268,17 @@ export function createLevelVictoryEmblem(levelId: number, mats: MaterialLibrary)
       const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.055, 10, 28), mats.cypressGreen);
       const goldBand = new THREE.Mesh(new THREE.TorusGeometry(1.04, 0.028, 8, 28), mats.gold);
       ringGroup.add(wreath, goldBand);
+
+      for (let i = 0; i < 4; i++) {
+        const angle = (i / 4) * Math.PI * 2;
+        const virtueGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), mats.orangeFruit);
+        virtueGem.position.set(Math.cos(angle) * 1.15, Math.sin(angle) * 1.15, 0);
+        orbitGroup.add(virtueGem);
+      }
       break;
     }
 
-    // 4. Sagrada Escritura: Radiant Open Gospel Codex & Golden Halo
+    // 4. Sagrada Escritura: Radiant Open Gospel Codex + 4 Evangelist Stars
     case 4: {
       const spine = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.85), mats.gold);
       const coverL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.82), mats.bookCrimson);
@@ -1873,6 +2299,13 @@ export function createLevelVictoryEmblem(levelId: number, mats: MaterialLibrary)
 
       const codexHalo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.035, 8, 28), mats.gold);
       ringGroup.add(codexHalo);
+
+      for (let i = 0; i < 4; i++) {
+        const angle = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        const evangStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mats.gold);
+        evangStar.position.set(Math.cos(angle) * 1.1, Math.sin(angle) * 1.1, 0);
+        orbitGroup.add(evangStar);
+      }
       break;
     }
 
@@ -1890,7 +2323,10 @@ export function createLevelVictoryEmblem(levelId: number, mats: MaterialLibrary)
       pulseGroup.add(pillar, base, crossV, crossH, flame);
 
       for (let i = 0; i < 3; i++) {
-        const r = new THREE.Mesh(new THREE.TorusGeometry(0.58 + i * 0.22, 0.025, 8, 24), mats.purpleVelvet);
+        const r = new THREE.Mesh(
+          new THREE.TorusGeometry(0.58 + i * 0.22, 0.028, 8, 24),
+          mats.purpleVelvet,
+        );
         r.rotation.x = Math.PI / 2;
         r.position.y = -0.2 + i * 0.36;
         ringGroup.add(r);
@@ -1933,7 +2369,10 @@ export function createLevelVictoryEmblem(levelId: number, mats: MaterialLibrary)
 
     // 8. Teología Católica: Gothic Rose Window Mandala
     case 8: {
-      const glassDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.08, 24), mats.stainedGlass);
+      const glassDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.76, 0.76, 0.08, 24),
+        mats.stainedGlass,
+      );
       glassDisc.rotation.x = Math.PI / 2;
       const outerFrame = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.07, 10, 28), mats.gold);
       pulseGroup.add(glassDisc, outerFrame);

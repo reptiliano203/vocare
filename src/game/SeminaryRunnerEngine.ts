@@ -7,6 +7,7 @@ import {
   applySeminaristaSkin,
   createDesidiaModel,
   createEnvironmentSegment,
+  createLevelHorizonLandmark,
   createLevelVictoryEmblem,
   createMaterialLibrary,
   createMedalModel,
@@ -178,12 +179,17 @@ export class SeminaryRunnerEngine {
 
   // World & actors
   private corridorSegments: THREE.Group[] = [];
+  private horizonLandmark: THREE.Group | null = null;
+  private flickerFlames: THREE.Object3D[] = [];
+  private swayLamps: THREE.Object3D[] = [];
+  private spinArmillaries: THREE.Object3D[] = [];
   private seminarista!: CharacterRig;
   private desidia!: CharacterRig;
   private shieldSphere!: THREE.Mesh;
   private objectShowcaseGroup!: THREE.Group;
   private victoryEmblemGroup: THREE.Group | null = null;
   private victoryBurstAccum = 0;
+  private victoryStageTime = 0;
 
   private obstacles: ObstacleEntity[] = [];
   private collectibles: CollectibleEntity[] = [];
@@ -236,6 +242,7 @@ export class SeminaryRunnerEngine {
   private runCycle = 0;
   private squashY = 1;
   private flipAngle = 0;
+  private stumbleTimer = 0;
 
   // Desidia Espiritual chase state
   private desidiaX = 0;
@@ -784,6 +791,19 @@ export class SeminaryRunnerEngine {
       });
     }
     this.corridorSegments = [];
+    this.flickerFlames = [];
+    this.swayLamps = [];
+    this.spinArmillaries = [];
+
+    if (this.horizonLandmark) {
+      this.scene.remove(this.horizonLandmark);
+      this.horizonLandmark.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry?.dispose();
+        }
+      });
+      this.horizonLandmark = null;
+    }
 
     const v = level.visuals;
     this.scene.background = new THREE.Color(v.skyHorizonHex);
@@ -814,12 +834,26 @@ export class SeminaryRunnerEngine {
       }
     }
 
+    const collectAnimatedProps = (root: THREE.Object3D) => {
+      root.traverse((obj) => {
+        if (obj.name === 'flicker_flame') this.flickerFlames.push(obj);
+        else if (obj.name === 'sway_lamp') this.swayLamps.push(obj);
+        else if (obj.name === 'spin_armillary') this.spinArmillaries.push(obj);
+      });
+    };
+
     for (let i = 0; i < CORRIDOR_SEGMENT_COUNT; i++) {
       const seg = createEnvironmentSegment(level.envTheme, this.mats);
       seg.position.z = 12 - i * CORRIDOR_SEGMENT_LENGTH;
       this.corridorSegments.push(seg);
+      collectAnimatedProps(seg);
       this.scene.add(seg);
     }
+
+    this.horizonLandmark = createLevelHorizonLandmark(level.envTheme, this.mats);
+    this.horizonLandmark.position.set(0, 0, -88);
+    collectAnimatedProps(this.horizonLandmark);
+    this.scene.add(this.horizonLandmark);
   }
 
   private applyActiveSkins(): void {
@@ -934,6 +968,8 @@ export class SeminaryRunnerEngine {
     this.laneTilt = 0;
     this.squashY = 1;
     this.flipAngle = 0;
+    this.stumbleTimer = 0;
+    this.victoryStageTime = 0;
 
     this.desidiaX = 0;
     this.desidiaDist = 2.45;
@@ -1347,6 +1383,7 @@ export class SeminaryRunnerEngine {
   private triggerStumble(message: string): void {
     seminaryAudio.playStumble();
     this.cameraShake = 0.52;
+    this.stumbleTimer = 0.48;
     this.multiplier = 1;
     this.comboCharge = 0;
     this.comboTimer = 0;
@@ -1386,6 +1423,8 @@ export class SeminaryRunnerEngine {
     this.clearVictoryEmblem();
     this.shieldSphere.visible = false;
     this.victoryBurstAccum = 0;
+    this.victoryStageTime = 0;
+    this.stumbleTimer = 0;
 
     if (this.scene && this.mats) {
       this.victoryEmblemGroup = createLevelVictoryEmblem(this.currentLevel.id, this.mats);
@@ -1729,10 +1768,41 @@ export class SeminaryRunnerEngine {
     this.camera.rotation.z += this.cameraRoll;
   }
 
+  private animateEnvironmentProps(elapsed: number): void {
+    for (let i = 0; i < this.flickerFlames.length; i++) {
+      const f = this.flickerFlames[i];
+      const phase = elapsed * 10.5 + i * 1.37;
+      f.scale.set(
+        1 + Math.sin(phase) * 0.08,
+        1 + Math.cos(phase * 1.3) * 0.16,
+        1 + Math.sin(phase * 0.9) * 0.08,
+      );
+    }
+
+    for (let i = 0; i < this.swayLamps.length; i++) {
+      const lamp = this.swayLamps[i];
+      lamp.rotation.z = Math.sin(elapsed * 1.65 + i * 0.9) * 0.075;
+      lamp.rotation.x = Math.cos(elapsed * 1.2 + i * 0.7) * 0.04;
+    }
+
+    for (let i = 0; i < this.spinArmillaries.length; i++) {
+      const arm = this.spinArmillaries[i];
+      arm.rotation.y = elapsed * 0.85 + i * 0.8;
+      arm.rotation.x = Math.sin(elapsed * 0.65 + i) * 0.25;
+    }
+  }
+
   private animateCharacters(dt: number, elapsed: number): void {
-    const strideFreq = (this.speed / 15) * 11.2;
+    const strideFreq = (this.speed / 15) * 11.4;
     this.runCycle += dt * strideFreq;
     const swing = Math.sin(this.runCycle);
+    const cosCycle = Math.cos(this.runCycle);
+
+    if (this.stumbleTimer > 0) {
+      this.stumbleTimer = Math.max(0, this.stumbleTimer - dt);
+    }
+    const stumbleOffset =
+      this.stumbleTimer > 0 ? Math.sin(this.stumbleTimer * 28) * 0.22 * (this.stumbleTimer / 0.48) : 0;
 
     this.seminarista.group.position.set(this.playerX, this.playerY, 0);
     const invSquash = 1 / Math.sqrt(Math.max(0.6, this.squashY));
@@ -1746,8 +1816,14 @@ export class SeminaryRunnerEngine {
     if (isSliding) {
       this.seminarista.bodyPivot.rotation.x = THREE.MathUtils.damp(
         this.seminarista.bodyPivot.rotation.x,
-        1.14,
+        1.12,
         20,
+        dt,
+      );
+      this.seminarista.bodyPivot.rotation.y = THREE.MathUtils.damp(
+        this.seminarista.bodyPivot.rotation.y,
+        0.16,
+        14,
         dt,
       );
       this.seminarista.bodyPivot.position.y = THREE.MathUtils.damp(
@@ -1756,15 +1832,26 @@ export class SeminaryRunnerEngine {
         20,
         dt,
       );
-      this.seminarista.leftArm.rotation.x = -0.95;
-      this.seminarista.rightArm.rotation.x = -0.95;
-      this.seminarista.leftLeg.rotation.x = 0.25;
-      this.seminarista.rightLeg.rotation.x = -0.25;
+      this.seminarista.head.rotation.set(-0.45, -0.1, 0);
+      this.seminarista.leftArm.rotation.set(-0.92, 0, -0.25);
+      this.seminarista.rightArm.rotation.set(-0.92, 0, 0.25);
+      this.seminarista.leftForearm.rotation.x = 0.55;
+      this.seminarista.rightForearm.rotation.x = 0.55;
+      this.seminarista.leftLeg.rotation.x = 0.32;
+      this.seminarista.leftShin.rotation.x = -1.15;
+      this.seminarista.rightLeg.rotation.x = 0.85;
+      this.seminarista.rightShin.rotation.x = -0.12;
     } else if (!this.isGrounded) {
       this.seminarista.bodyPivot.rotation.x = THREE.MathUtils.damp(
         this.seminarista.bodyPivot.rotation.x,
         -0.16 + this.flipAngle,
         14,
+        dt,
+      );
+      this.seminarista.bodyPivot.rotation.y = THREE.MathUtils.damp(
+        this.seminarista.bodyPivot.rotation.y,
+        0.08,
+        10,
         dt,
       );
       this.seminarista.bodyPivot.position.y = THREE.MathUtils.damp(
@@ -1773,39 +1860,103 @@ export class SeminaryRunnerEngine {
         14,
         dt,
       );
-      this.seminarista.leftArm.rotation.x = -0.9;
-      this.seminarista.rightArm.rotation.x = 0.6;
-      this.seminarista.leftLeg.rotation.x = 0.7;
-      this.seminarista.rightLeg.rotation.x = -0.58;
+      this.seminarista.head.rotation.set(
+        this.velocityY > 0 ? -0.14 : 0.1,
+        0,
+        -this.laneTilt * 0.3,
+      );
+      this.seminarista.leftArm.rotation.set(-0.95, 0, -0.18);
+      this.seminarista.rightArm.rotation.set(0.65, 0, 0.18);
+      this.seminarista.leftForearm.rotation.x = 0.92;
+      this.seminarista.rightForearm.rotation.x = 0.82;
+      this.seminarista.leftLeg.rotation.x = 0.88;
+      this.seminarista.leftShin.rotation.x = -1.18;
+      this.seminarista.rightLeg.rotation.x = -0.45;
+      this.seminarista.rightShin.rotation.x = -0.72;
     } else {
+      const speedLean = THREE.MathUtils.lerp(-0.14, -0.26, THREE.MathUtils.clamp((this.speed - 16) / 22, 0, 1));
       this.seminarista.bodyPivot.rotation.x = THREE.MathUtils.damp(
         this.seminarista.bodyPivot.rotation.x,
-        -0.18,
+        speedLean + stumbleOffset,
         14,
         dt,
       );
-      this.seminarista.bodyPivot.position.y = Math.abs(swing) * 0.1;
-      this.seminarista.leftArm.rotation.x = swing * 1.05;
-      this.seminarista.rightArm.rotation.x = -swing * 1.05;
-      this.seminarista.leftLeg.rotation.x = -swing * 0.98;
-      this.seminarista.rightLeg.rotation.x = swing * 0.98;
+      this.seminarista.bodyPivot.rotation.y = THREE.MathUtils.damp(
+        this.seminarista.bodyPivot.rotation.y,
+        -swing * 0.14,
+        14,
+        dt,
+      );
+      this.seminarista.bodyPivot.position.y = Math.abs(swing) * 0.11;
+      this.seminarista.head.rotation.set(
+        0.07 + Math.sin(this.runCycle * 2) * 0.04 + stumbleOffset * 0.8,
+        swing * 0.08,
+        -this.laneTilt * 0.35,
+      );
+
+      this.seminarista.leftArm.rotation.set(swing * 1.08, 0, -0.06);
+      this.seminarista.rightArm.rotation.set(-swing * 1.08, 0, 0.06);
+      this.seminarista.leftForearm.rotation.x = 0.72 + Math.max(0, swing) * 0.54;
+      this.seminarista.rightForearm.rotation.x = 0.72 + Math.max(0, -swing) * 0.54;
+
+      this.seminarista.leftLeg.rotation.x = -swing * 1.02;
+      this.seminarista.rightLeg.rotation.x = swing * 1.02;
+      this.seminarista.leftShin.rotation.x = -0.14 - Math.max(0, -cosCycle) * 1.12;
+      this.seminarista.rightShin.rotation.x = -0.14 - Math.max(0, cosCycle) * 1.12;
     }
 
-    this.seminarista.bodyPivot.rotation.z = this.laneTilt;
-    this.seminarista.cassockSkirt.rotation.x = Math.sin(this.runCycle * 2) * 0.06;
+    this.seminarista.bodyPivot.rotation.z = this.laneTilt + stumbleOffset * 0.65;
+    this.seminarista.cassockSkirt.rotation.x = Math.sin(this.runCycle * 2) * 0.075;
+    if (this.seminarista.sashTail) {
+      this.seminarista.sashTail.rotation.x = 0.12 + Math.sin(this.runCycle * 2) * 0.14;
+      this.seminarista.sashTail.rotation.z = 0.08 - this.laneTilt * 0.45;
+    }
+    if (this.seminarista.scapularGroup) {
+      this.seminarista.scapularGroup.rotation.x = Math.sin(this.runCycle * 2) * 0.03;
+    }
+    if (this.seminarista.mantleGroup) {
+      this.seminarista.mantleGroup.rotation.x = 0.06 + Math.abs(swing) * 0.05;
+      this.seminarista.mantleGroup.rotation.z = -this.laneTilt * 0.25;
+    }
+    if (this.seminarista.rosaryGroup) {
+      this.seminarista.rosaryGroup.rotation.z = Math.sin(this.runCycle) * 0.08 - this.laneTilt * 0.4;
+    }
 
-    // Desidia Espiritual chases dynamically with looming sway & hourglass waving
+    // Desidia Espiritual chases dynamically with articulated stride, torso twist, tracking head & hourglass
     const prevDesidiaX = this.desidiaX;
     this.desidiaX = THREE.MathUtils.damp(this.desidiaX, this.playerX, 5.2, dt);
     this.desidia.group.position.set(this.desidiaX, 0, this.desidiaDist);
-    const fSwing = Math.sin(this.runCycle * 1.08 + 0.6);
-    this.desidia.bodyPivot.position.y = Math.abs(fSwing) * 0.09;
-    this.desidia.bodyPivot.rotation.x = -0.2;
+    const fCycle = this.runCycle * 1.06 + 0.55;
+    const fSwing = Math.sin(fCycle);
+    const fCos = Math.cos(fCycle);
+
+    this.desidia.bodyPivot.position.y = Math.abs(fSwing) * 0.1;
+    this.desidia.bodyPivot.rotation.x = -0.24;
+    this.desidia.bodyPivot.rotation.y = fSwing * 0.16;
     this.desidia.bodyPivot.rotation.z = THREE.MathUtils.clamp((prevDesidiaX - this.desidiaX) * 2.2, -0.25, 0.25);
-    this.desidia.leftArm.rotation.x = fSwing * 0.9;
-    this.desidia.rightArm.rotation.x = -1.65 + Math.sin(elapsed * 10.5) * 0.38;
-    this.desidia.leftLeg.rotation.x = -fSwing * 0.9;
-    this.desidia.rightLeg.rotation.x = fSwing * 0.9;
+
+    this.desidia.head.rotation.x = 0.1 + Math.sin(elapsed * 5.0) * 0.05;
+    this.desidia.head.rotation.y = THREE.MathUtils.clamp((this.playerX - this.desidiaX) * 0.35, -0.45, 0.45);
+
+    this.desidia.leftArm.rotation.set(fSwing * 0.94, 0, -0.1);
+    this.desidia.leftForearm.rotation.x = 0.56 + Math.max(0, fSwing) * 0.42;
+    this.desidia.rightArm.rotation.set(-1.46 + Math.sin(elapsed * 9.5) * 0.34, 0, 0.12);
+    this.desidia.rightForearm.rotation.x = 0.78 + Math.cos(elapsed * 9.5) * 0.28;
+
+    this.desidia.leftLeg.rotation.x = -fSwing * 0.94;
+    this.desidia.rightLeg.rotation.x = fSwing * 0.94;
+    this.desidia.leftShin.rotation.x = -0.16 - Math.max(0, -fCos) * 1.02;
+    this.desidia.rightShin.rotation.x = -0.16 - Math.max(0, fCos) * 1.02;
+    this.desidia.cassockSkirt.rotation.x = Math.sin(fCycle * 2) * 0.08;
+
+    if (this.desidia.hourglassGroup) {
+      this.desidia.hourglassGroup.rotation.z = Math.sin(elapsed * 7.5) * 0.24;
+    }
+    if (this.desidia.footAura) {
+      const auraPulse = 1 + Math.sin(elapsed * 6.0) * 0.09;
+      this.desidia.footAura.scale.setScalar(auraPulse);
+      this.desidia.footAura.rotation.z = elapsed * 1.4;
+    }
     if (this.desidia.labelSprite) {
       this.desidia.labelSprite.position.y = 2.18 + Math.sin(elapsed * 3.0) * 0.025;
     }
@@ -1829,18 +1980,22 @@ export class SeminaryRunnerEngine {
       this.seminarista.group.position.z = THREE.MathUtils.damp(this.seminarista.group.position.z, 0.3, 6, dt);
       this.seminarista.group.rotation.y = THREE.MathUtils.damp(
         this.seminarista.group.rotation.y,
-        Math.PI - 0.28 + Math.sin(elapsed * 0.9) * 0.14,
+        Math.PI - 0.28 + Math.sin(elapsed * 0.85) * 0.14,
         5,
         dt,
       );
       this.seminarista.group.scale.setScalar(1);
-      this.seminarista.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 3.8)) * 0.03;
-      this.seminarista.bodyPivot.rotation.x = 0;
-      this.seminarista.bodyPivot.rotation.z = 0;
-      this.seminarista.leftArm.rotation.x = Math.sin(elapsed * 2.4) * 0.14;
-      this.seminarista.rightArm.rotation.x = -Math.sin(elapsed * 2.4) * 0.14;
+      this.seminarista.bodyPivot.position.y = Math.sin(elapsed * 2.6) * 0.02 + 0.02;
+      this.seminarista.bodyPivot.rotation.set(0, Math.sin(elapsed * 0.8) * 0.06, 0);
+      this.seminarista.head.rotation.set(Math.sin(elapsed * 1.6) * 0.04, Math.sin(elapsed * 0.7) * 0.12, 0);
+      this.seminarista.leftArm.rotation.set(Math.sin(elapsed * 2.0) * 0.08, 0, -0.06);
+      this.seminarista.leftForearm.rotation.x = 0.42 + Math.sin(elapsed * 2.0) * 0.08;
+      this.seminarista.rightArm.rotation.set(-0.32 + Math.sin(elapsed * 2.2) * 0.16, 0, 0.12);
+      this.seminarista.rightForearm.rotation.x = 0.78 + Math.sin(elapsed * 2.8) * 0.22;
       this.seminarista.leftLeg.rotation.x = 0;
       this.seminarista.rightLeg.rotation.x = 0;
+      this.seminarista.leftShin.rotation.x = 0;
+      this.seminarista.rightShin.rotation.x = 0;
 
       this.desidia.group.position.x = THREE.MathUtils.damp(this.desidia.group.position.x, -1.32, 6, dt);
       this.desidia.group.position.y = 0;
@@ -1851,13 +2006,24 @@ export class SeminaryRunnerEngine {
         5,
         dt,
       );
-      this.desidia.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 3.4 + 0.7)) * 0.03;
-      this.desidia.bodyPivot.rotation.x = 0;
-      this.desidia.bodyPivot.rotation.z = 0;
-      this.desidia.rightArm.rotation.x = -0.95 + Math.sin(elapsed * 3.2) * 0.18;
-      this.desidia.leftArm.rotation.x = Math.sin(elapsed * 2.6) * 0.15;
+      this.desidia.bodyPivot.position.y = Math.sin(elapsed * 2.2 + 0.7) * 0.022 + 0.02;
+      this.desidia.bodyPivot.rotation.set(-0.08, Math.sin(elapsed * 0.7 + 1) * 0.08, 0);
+      this.desidia.head.rotation.set(0.06, Math.sin(elapsed * 0.9 + 1.5) * 0.14, 0);
+      this.desidia.rightArm.rotation.set(-0.98 + Math.sin(elapsed * 2.6) * 0.15, 0, 0.12);
+      this.desidia.rightForearm.rotation.x = 0.7 + Math.cos(elapsed * 2.6) * 0.12;
+      this.desidia.leftArm.rotation.set(Math.sin(elapsed * 2.1) * 0.12, 0, -0.08);
+      this.desidia.leftForearm.rotation.x = 0.45;
       this.desidia.leftLeg.rotation.x = 0;
       this.desidia.rightLeg.rotation.x = 0;
+      this.desidia.leftShin.rotation.x = 0;
+      this.desidia.rightShin.rotation.x = 0;
+      if (this.desidia.hourglassGroup) {
+        this.desidia.hourglassGroup.rotation.z = Math.sin(elapsed * 3.5) * 0.18;
+      }
+      if (this.desidia.footAura) {
+        this.desidia.footAura.scale.setScalar(1 + Math.sin(elapsed * 4.5) * 0.08);
+        this.desidia.footAura.rotation.z = elapsed;
+      }
       if (this.desidia.labelSprite) {
         this.desidia.labelSprite.position.y = 2.18 + Math.sin(elapsed * 3.0) * 0.025;
       }
@@ -1874,23 +2040,45 @@ export class SeminaryRunnerEngine {
       this.objectShowcaseGroup.visible = false;
     }
 
+    const jogPhase = elapsed * 6.4;
+    const jSwing = Math.sin(jogPhase);
+    const jCos = Math.cos(jogPhase);
+
     this.seminarista.group.position.set(0.35, 0, -0.4);
     this.seminarista.group.rotation.y = THREE.MathUtils.damp(this.seminarista.group.rotation.y, 0, 6, dt);
     this.seminarista.group.scale.setScalar(1);
-    this.seminarista.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 5.8)) * 0.06;
-    this.seminarista.bodyPivot.rotation.x = -0.08;
-    this.seminarista.bodyPivot.rotation.z = 0;
-    this.seminarista.leftArm.rotation.x = Math.sin(elapsed * 5.8) * 0.5;
-    this.seminarista.rightArm.rotation.x = -Math.sin(elapsed * 5.8) * 0.5;
-    this.seminarista.leftLeg.rotation.x = -Math.sin(elapsed * 5.8) * 0.45;
-    this.seminarista.rightLeg.rotation.x = Math.sin(elapsed * 5.8) * 0.45;
+    this.seminarista.bodyPivot.position.y = Math.abs(jSwing) * 0.065;
+    this.seminarista.bodyPivot.rotation.set(-0.1, -jSwing * 0.08, 0);
+    this.seminarista.head.rotation.set(0.05, jSwing * 0.06, 0);
+    this.seminarista.leftArm.rotation.set(jSwing * 0.58, 0, -0.05);
+    this.seminarista.rightArm.rotation.set(-jSwing * 0.58, 0, 0.05);
+    this.seminarista.leftForearm.rotation.x = 0.62 + Math.max(0, jSwing) * 0.35;
+    this.seminarista.rightForearm.rotation.x = 0.62 + Math.max(0, -jSwing) * 0.35;
+    this.seminarista.leftLeg.rotation.x = -jSwing * 0.54;
+    this.seminarista.rightLeg.rotation.x = jSwing * 0.54;
+    this.seminarista.leftShin.rotation.x = -0.14 - Math.max(0, -jCos) * 0.65;
+    this.seminarista.rightShin.rotation.x = -0.14 - Math.max(0, jCos) * 0.65;
 
+    const dPhase = jogPhase + 0.7;
+    const dSwing = Math.sin(dPhase);
+    const dCos = Math.cos(dPhase);
     this.desidia.group.position.set(-0.55, 0, 2.2);
     this.desidia.group.rotation.y = THREE.MathUtils.damp(this.desidia.group.rotation.y, 0, 6, dt);
-    this.desidia.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 5.8 + 0.7)) * 0.05;
-    this.desidia.bodyPivot.rotation.z = 0;
-    this.desidia.rightArm.rotation.x = -1.4 + Math.sin(elapsed * 5.2) * 0.28;
-    this.desidia.leftArm.rotation.x = Math.sin(elapsed * 5.8) * 0.38;
+    this.desidia.bodyPivot.position.y = Math.abs(dSwing) * 0.06;
+    this.desidia.bodyPivot.rotation.set(-0.16, dSwing * 0.1, 0);
+    this.desidia.head.rotation.set(0.08, Math.sin(elapsed * 1.4) * 0.12, 0);
+    this.desidia.rightArm.rotation.set(-1.35 + Math.sin(elapsed * 5.2) * 0.25, 0, 0.1);
+    this.desidia.rightForearm.rotation.x = 0.72 + Math.cos(elapsed * 5.2) * 0.18;
+    this.desidia.leftArm.rotation.set(dSwing * 0.48, 0, -0.08);
+    this.desidia.leftForearm.rotation.x = 0.52;
+    this.desidia.leftLeg.rotation.x = -dSwing * 0.48;
+    this.desidia.rightLeg.rotation.x = dSwing * 0.48;
+    this.desidia.leftShin.rotation.x = -0.16 - Math.max(0, -dCos) * 0.6;
+    this.desidia.rightShin.rotation.x = -0.16 - Math.max(0, dCos) * 0.6;
+    if (this.desidia.footAura) {
+      this.desidia.footAura.scale.setScalar(1 + Math.sin(elapsed * 5.0) * 0.08);
+      this.desidia.footAura.rotation.z = elapsed * 1.2;
+    }
     if (this.desidia.labelSprite) {
       this.desidia.labelSprite.position.y = 2.18 + Math.sin(elapsed * 3.0) * 0.025;
     }
@@ -1903,47 +2091,110 @@ export class SeminaryRunnerEngine {
   }
 
   private updateVictoryShowcase(dt: number, elapsed: number): void {
-    // Seminarista cheers facing the player in the upper half of the screen
+    this.victoryStageTime += dt;
+    const t = this.victoryStageTime;
+    const lvlId = this.currentLevel.id;
+
+    // Frame Seminarista at center facing camera with distinct level-themed celebration gestures
     this.seminarista.group.position.x = THREE.MathUtils.damp(this.seminarista.group.position.x, 0, 6, dt);
     this.seminarista.group.position.y = 0;
     this.seminarista.group.position.z = THREE.MathUtils.damp(this.seminarista.group.position.z, 0.25, 6, dt);
     this.seminarista.group.rotation.y = THREE.MathUtils.damp(
       this.seminarista.group.rotation.y,
-      Math.PI + Math.sin(elapsed * 1.4) * 0.16,
+      Math.PI + Math.sin(elapsed * 1.35) * 0.22,
       5,
       dt,
     );
     this.seminarista.group.scale.setScalar(1);
+    this.seminarista.leftShin.rotation.x = 0;
+    this.seminarista.rightShin.rotation.x = 0;
 
-    const hop = Math.abs(Math.sin(elapsed * 4.8));
-    this.seminarista.bodyPivot.position.y = hop * 0.22;
-    this.seminarista.bodyPivot.rotation.x = 0;
-    this.seminarista.bodyPivot.rotation.z = Math.sin(elapsed * 2.4) * 0.06;
-    this.seminarista.leftArm.rotation.x = -2.45 + Math.sin(elapsed * 9.6) * 0.25;
-    this.seminarista.rightArm.rotation.x = -2.45 + Math.cos(elapsed * 9.6) * 0.25;
-    this.seminarista.leftLeg.rotation.x = Math.sin(elapsed * 4.8) * 0.18;
-    this.seminarista.rightLeg.rotation.x = -Math.sin(elapsed * 4.8) * 0.18;
+    if (lvlId === 1 || lvlId === 10) {
+      // Joyful Emmaus / Missionary leaps & alternating celebratory arm raises
+      const hop = Math.abs(Math.sin(t * 5.2));
+      this.seminarista.bodyPivot.position.y = hop * 0.26;
+      this.seminarista.bodyPivot.rotation.set(-0.04, Math.sin(t * 2.6) * 0.14, Math.sin(t * 2.6) * 0.07);
+      this.seminarista.head.rotation.set(-0.1, Math.sin(t * 2.6) * 0.12, 0);
+      this.seminarista.leftArm.rotation.set(-2.5 + Math.sin(t * 10.4) * 0.28, 0, -0.22);
+      this.seminarista.rightArm.rotation.set(-2.5 + Math.cos(t * 10.4) * 0.28, 0, 0.22);
+      this.seminarista.leftForearm.rotation.x = 0.45 + Math.sin(t * 5.2) * 0.25;
+      this.seminarista.rightForearm.rotation.x = 0.45 + Math.cos(t * 5.2) * 0.25;
+      this.seminarista.leftLeg.rotation.x = hop > 0.45 ? 0.26 : 0;
+      this.seminarista.rightLeg.rotation.x = hop > 0.45 ? -0.22 : 0;
+      this.seminarista.leftShin.rotation.x = hop > 0.45 ? -0.55 : -0.08;
+      this.seminarista.rightShin.rotation.x = hop > 0.45 ? -0.35 : -0.08;
+    } else if (lvlId === 2 || lvlId === 5 || lvlId === 6) {
+      // Reverent liturgical orans / upward contemplation & Eucharistic/Marian acclaim
+      const sway = Math.sin(t * 2.4);
+      this.seminarista.bodyPivot.position.y = Math.abs(Math.sin(t * 3.0)) * 0.08;
+      this.seminarista.bodyPivot.rotation.set(0.03, sway * 0.1, 0);
+      this.seminarista.head.rotation.set(-0.18 + Math.sin(t * 1.8) * 0.05, sway * 0.1, 0);
+      this.seminarista.leftArm.rotation.set(-1.95 + Math.sin(t * 2.8) * 0.18, 0, -0.35);
+      this.seminarista.rightArm.rotation.set(-1.95 + Math.sin(t * 2.8) * 0.18, 0, 0.35);
+      this.seminarista.leftForearm.rotation.x = 0.65 + Math.sin(t * 2.4) * 0.15;
+      this.seminarista.rightForearm.rotation.x = 0.65 + Math.sin(t * 2.4) * 0.15;
+      this.seminarista.leftLeg.rotation.x = 0.06;
+      this.seminarista.rightLeg.rotation.x = -0.06;
+    } else if (lvlId === 3 || lvlId === 4 || lvlId === 7) {
+      // Gracious salute & celebratory bow toward wisdom emblem
+      const salute = Math.sin(t * 3.2);
+      this.seminarista.bodyPivot.position.y = Math.abs(Math.sin(t * 3.2)) * 0.1;
+      this.seminarista.bodyPivot.rotation.set(-0.08 + Math.max(0, salute) * 0.12, salute * 0.12, 0);
+      this.seminarista.head.rotation.set(-0.08, -salute * 0.14, 0);
+      this.seminarista.leftArm.rotation.set(-0.45, 0, -0.12);
+      this.seminarista.leftForearm.rotation.x = 0.95;
+      this.seminarista.rightArm.rotation.set(-2.25 + salute * 0.35, 0, 0.25);
+      this.seminarista.rightForearm.rotation.x = 0.55 + Math.abs(salute) * 0.25;
+      this.seminarista.leftLeg.rotation.x = 0.1;
+      this.seminarista.rightLeg.rotation.x = -0.1;
+    } else {
+      // Triumphant dual-fist salute & chest-cross gratitude (L8 & L9)
+      const hop = Math.abs(Math.sin(t * 4.4));
+      this.seminarista.bodyPivot.position.y = hop * 0.16;
+      this.seminarista.bodyPivot.rotation.set(-0.04, Math.sin(t * 2.2) * 0.12, Math.sin(t * 2.2) * 0.05);
+      this.seminarista.head.rotation.set(-0.12, Math.sin(t * 2.2) * 0.1, 0);
+      this.seminarista.leftArm.rotation.set(-2.35 + Math.sin(t * 4.4) * 0.22, 0, -0.2);
+      this.seminarista.rightArm.rotation.set(-2.35 - Math.sin(t * 4.4) * 0.22, 0, 0.2);
+      this.seminarista.leftForearm.rotation.x = 0.72;
+      this.seminarista.rightForearm.rotation.x = 0.72;
+      this.seminarista.leftLeg.rotation.x = Math.sin(t * 4.4) * 0.15;
+      this.seminarista.rightLeg.rotation.x = -Math.sin(t * 4.4) * 0.15;
+    }
 
-    // Desidia Espiritual retreats defeated into the background mist
-    this.desidia.group.position.x = THREE.MathUtils.damp(this.desidia.group.position.x, -2.05, 3, dt);
-    this.desidia.group.position.z = THREE.MathUtils.damp(this.desidia.group.position.z, -8.5, 2.2, dt);
-    this.desidia.group.rotation.y = THREE.MathUtils.damp(this.desidia.group.rotation.y, 0.2, 4, dt);
+    // Desidia Espiritual retreats defeated & cowers in the background mist
+    this.desidia.group.position.x = THREE.MathUtils.damp(this.desidia.group.position.x, -2.15, 3, dt);
+    this.desidia.group.position.z = THREE.MathUtils.damp(this.desidia.group.position.z, -8.8, 2.2, dt);
+    this.desidia.group.rotation.y = THREE.MathUtils.damp(this.desidia.group.rotation.y, 0.28, 4, dt);
     this.desidia.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 4.0)) * 0.04;
-    this.desidia.bodyPivot.rotation.x = 0.12;
-    this.desidia.leftArm.rotation.x = Math.sin(elapsed * 3.0) * 0.15;
-    this.desidia.rightArm.rotation.x = -0.45;
+    this.desidia.bodyPivot.rotation.set(0.22, Math.sin(elapsed * 2.0) * 0.1, 0);
+    this.desidia.head.rotation.set(0.32, Math.sin(elapsed * 3.0) * 0.18, 0);
+    this.desidia.leftArm.rotation.set(0.2 + Math.sin(elapsed * 3.0) * 0.14, 0, -0.15);
+    this.desidia.leftForearm.rotation.x = 0.9;
+    this.desidia.rightArm.rotation.set(-0.35, 0, 0.18);
+    this.desidia.rightForearm.rotation.x = 0.85;
+    this.desidia.leftShin.rotation.x = -0.25;
+    this.desidia.rightShin.rotation.x = -0.25;
+    if (this.desidia.footAura) {
+      this.desidia.footAura.scale.setScalar(0.75 + Math.sin(elapsed * 3.0) * 0.06);
+    }
     if (this.desidia.labelSprite) {
       this.desidia.labelSprite.position.y = 2.18 + Math.sin(elapsed * 3.0) * 0.025;
     }
 
-    // Level-specific 3D victory emblem choreography
+    // Level-specific 3D victory emblem & floor stage ring choreography
     if (this.victoryEmblemGroup) {
-      const lvlId = this.currentLevel.id;
       this.victoryEmblemGroup.position.y = 2.68 + Math.sin(elapsed * 2.3) * 0.11;
 
+      const stageGroup = this.victoryEmblemGroup.getObjectByName('victory_stage');
       const orbitGroup = this.victoryEmblemGroup.getObjectByName('victory_orbit');
       const ringGroup = this.victoryEmblemGroup.getObjectByName('victory_rings');
       const pulseGroup = this.victoryEmblemGroup.getObjectByName('victory_pulse');
+
+      if (stageGroup) {
+        stageGroup.position.y = 0.05 - this.victoryEmblemGroup.position.y;
+        stageGroup.rotation.y = elapsed * 0.55;
+        stageGroup.scale.setScalar(1 + Math.sin(elapsed * 3.2) * 0.045);
+      }
 
       if (lvlId === 7 && ringGroup) {
         // Armillary spheres rotating across all axes
@@ -1985,23 +2236,24 @@ export class SeminaryRunnerEngine {
     }
 
     this.victoryBurstAccum += dt;
-    if (this.victoryBurstAccum >= 0.48) {
+    if (this.victoryBurstAccum >= 0.46) {
       this.victoryBurstAccum = 0;
-      const accentColor = this.currentLevel.id % 2 === 0 ? _colorSky : _colorGold;
+      const accentColor =
+        lvlId === 5 || lvlId === 8 ? _colorCrimson : lvlId % 2 === 0 ? _colorSky : _colorGold;
       this.emitParticles(
-        10,
-        (Math.random() - 0.5) * 1.6,
-        2.65 + (Math.random() - 0.5) * 0.6,
+        11,
+        (Math.random() - 0.5) * 1.8,
+        2.6 + (Math.random() - 0.5) * 0.7,
         -0.4,
         accentColor,
-        4.2,
-        2.8,
-        1.05,
+        4.4,
+        3.0,
+        1.08,
       );
     }
 
     // Frame characters & emblem in the upper ~48% of the viewport above the bottom Victory Summary card
-    _vec3B.set(Math.sin(elapsed * 0.55) * 0.52, 2.05, 5.55);
+    _vec3B.set(Math.sin(elapsed * 0.55) * 0.55, 2.05, 5.55);
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _vec3B.x, 4, dt);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _vec3B.y, 4, dt);
     this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _vec3B.z, 4, dt);
@@ -2040,6 +2292,7 @@ export class SeminaryRunnerEngine {
 
     if (this.phase === 'playing') {
       this.updatePlaying(dt, elapsed);
+      this.animateEnvironmentProps(elapsed);
       this.updateParticles(dt);
       this.updateSpeedStreaks(dt);
       this.updateAmbientParticles(dt, elapsed);
@@ -2075,10 +2328,12 @@ export class SeminaryRunnerEngine {
       }
     } else if (this.phase === 'menu') {
       this.updateMenuShowcase(dt, elapsed);
+      this.animateEnvironmentProps(elapsed);
       this.updateSpeedStreaks(dt);
       this.updateAmbientParticles(dt, elapsed);
     } else if (this.phase === 'victory') {
       this.updateVictoryShowcase(dt, elapsed);
+      this.animateEnvironmentProps(elapsed);
       this.updateParticles(dt);
       this.updateAmbientParticles(dt, elapsed);
     }

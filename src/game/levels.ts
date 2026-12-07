@@ -15,6 +15,11 @@ export const LEVELS: LevelConfig[] = [
     accentHex: '#d97706',
     victorySummary:
       'Como en el camino de Emaús, tu corazón ardió con la Palabra: Cristo vive, te ama y vence el pecado y la muerte.',
+    keyPoints: [
+      'Núcleo del Kerigma: el amor del Padre manifestado en la muerte y Resurrección de Cristo.',
+      'Respuesta personal: conversión (metanoia), fe viva y acogida del Espíritu Santo.',
+      'De Emaús a Pentecostés: el encuentro con Jesús resucitado enciende el testimonio alegre.',
+    ],
     visuals: {
       skyTopHex: 0x5c4775,
       skyHorizonHex: 0xf4b978,
@@ -174,6 +179,11 @@ export const LEVELS: LevelConfig[] = [
     accentHex: '#b45309',
     victorySummary:
       'Recorriste la Nave Bautismal recordando los siete signos eficaces de la gracia que acompañan toda la vida cristiana.',
+    keyPoints: [
+      'Iniciación cristiana: Bautismo, Confirmación y Eucaristía fundamentan la vida en Cristo.',
+      'Curación y servicio: Reconciliación, Unción, Orden Sacerdotal y Matrimonio.',
+      'Carácter indeleble y presencia real: sello espiritual eterno y Transubstanciación eucarística.',
+    ],
     visuals: {
       skyTopHex: 0x9e8c74,
       skyHorizonHex: 0xe9d8bc,
@@ -329,6 +339,11 @@ export const LEVELS: LevelConfig[] = [
     accentHex: '#0284c7',
     victorySummary:
       'En el Claustro de los Naranjos venciste la acedia con las virtudes teologales y cardinales y la fidelidad al Decálogo.',
+    keyPoints: [
+      'Mandamiento supremo: amar a Dios sobre todas las cosas y al prójimo como a uno mismo.',
+      'Virtudes teologales y cardinales: fe, esperanza, caridad junto a prudencia, justicia, fortaleza y templanza.',
+      'Moralidad del acto humano: rectitud en el objeto elegido, la intención y las circunstancias.',
+    ],
     visuals: {
       skyTopHex: 0x2e6eb8,
       skyHorizonHex: 0xcbe8ff,
@@ -484,6 +499,11 @@ export const LEVELS: LevelConfig[] = [
     accentHex: '#c2410c',
     victorySummary:
       'Desde el Pentateuco hasta el Apocalipsis, los 73 libros inspirados iluminaron tu carrera con los cuatro Evangelios en el centro.',
+    keyPoints: [
+      'Canon católico de 73 libros: 46 del Antiguo Testamento y 27 del Nuevo Testamento.',
+      'Inspiración divina: Dios como autor principal sirviéndose de hagiógrafos humanos reales.',
+      'Corazón de la Escritura: los cuatro Evangelios (sinópticos y San Juan) testimonian al Verbo.',
+    ],
     visuals: {
       skyTopHex: 0x231710,
       skyHorizonHex: 0x5c3c24,
@@ -631,6 +651,11 @@ export const LEVELS: LevelConfig[] = [
     accentHex: '#9333ea',
     victorySummary:
       'A la luz de Vísperas renovaste el amor por la Santa Misa, la Liturgia de las Horas y el Triduo Pascual, centro del año.',
+    keyPoints: [
+      'La Santa Misa: unidad inseparable de la Liturgia de la Palabra y la Liturgia Eucarística.',
+      'Liturgia de las Horas: Laudes y Vísperas como quicios de la oración diaria de la Iglesia.',
+      'Año Litúrgico y colores: el Triduo Pascual culmina el misterio de Cristo en el tiempo.',
+    ],
     visuals: {
       skyTopHex: 0x110b1c,
       skyHorizonHex: 0x3d2252,
@@ -774,6 +799,11 @@ export const LEVELS: LevelConfig[] = [
     accentHex: '#2563eb',
     victorySummary:
       'En la Basílica Mariana profesaste con firmeza la Trinidad, la Encarnación y los privilegios de la Madre de Dios.',
+    keyPoints: [
+      'Misterio trinitario y cristológico: un solo Dios en tres Personas y Cristo consubstancial al Padre.',
+      'Calcedonia: una única Persona divina con naturaleza divina y humana sin confusión ni separación.',
+      'Dogmas marianos: Maternidad Divina (Theotókos), Virginidad Perpetua, Inmaculada Concepción y Asunción.',
+    ],
     visuals: {
       skyTopHex: 0x2a5ea8,
       skyHorizonHex: 0xe2f1ff,
@@ -937,6 +967,11 @@ export const LEVELS: LevelConfig[] = [
     accentHex: '#0f766e',
     victorySummary:
       'Entre el acto y la potencia y las cinco vías tomistas, la recta razón abrió camino hacia el Acto Puro y la verdad del ser.',
+    keyPoints: [
+      'Acto, potencia y hilemorfismo: materia prima y forma sustancial explican el cambio y el ser.',
+      'Las cinco vías de Santo Tomás: ascenso racional desde el mundo contingente hasta el Acto Puro.',
+      'Verdad y alma humana: adecuación del intelecto a lo real y el alma como forma sustancial del cuerpo.',
+    ],
     visuals: {
       skyTopHex: 0x2567a8,
       skyHorizonHex: 0xd6f3f7,
@@ -1096,6 +1131,11 @@ export const LEVELS: LevelConfig[] = [
     accentHex: '#b91c1c',
     victorySummary:
       'Bajo los vitrales góticos uniste fe y razón como dos alas para contemplar la gracia que sana y perfecciona la naturaleza.',
+    keyPoints: [
+      'Fides quaerens intellectum: fe y razón se elevan juntas hacia la verdad sin contradicción.',
+      'Único depósito revelado: Sagrada Escritura y Sagrada Tradición custodiadas por el Magisterio.',
+      'Gracia y salvación: la gracia santificante diviniza el alma y perfecciona la naturaleza.',
+    ],
     visuals: {
       skyTopHex: 0x1a1224,
       skyHorizonHex: 0x4a1f2b,
@@ -1259,6 +1299,11 @@ export const LEVELS: LevelConfig[] = [
     accentHex: '#ca8a04',
     victorySummary:
       'Siguiendo las huellas de los Padres, concilios y santos pastores, confirmaste que la Iglesia camina sostenida por el Espíritu.',
+    keyPoints: [
+      'Patrística y primeros siglos: del Edicto de Milán a San Agustín, San Ambrosio y San Jerónimo.',
+      'Reforma y formación: San Benito, Santa Teresa de Jesús y los seminarios del Concilio de Trento.',
+      'Pastores y Concilio Vaticano II: San Juan Bosco, el Cura de Ars y la renovación eclesial.',
+    ],
     visuals: {
       skyTopHex: 0x1e1a36,
       skyHorizonHex: 0x874730,
@@ -1406,6 +1451,11 @@ export const LEVELS: LevelConfig[] = [
     accentHex: '#d97706',
     victorySummary:
       '¡Camino vocacional culminado! Como el Apóstol de los Gentiles y los santos misioneros, llevas el Evangelio hasta los confines.',
+    keyPoints: [
+      'Mandato misionero: ir y hacer discípulos en todas las naciones con la certeza de la presencia de Cristo.',
+      'Doctrina Social y caridad: dignidad humana, bien común, subsidiariedad, solidaridad y misericordia.',
+      'Vocación evangelizadora: misión «ad gentes» guiada por la oración de Santa Teresita y la entrega pastoral.',
+    ],
     visuals: {
       skyTopHex: 0x2b5f9e,
       skyHorizonHex: 0xf7d192,

@@ -6,8 +6,12 @@ import {
   ArrowUp,
   BookOpen,
   Check,
+  ChevronDown,
+  Eye,
+  EyeOff,
   HelpCircle,
   LayoutGrid,
+  Music,
   Palette,
   Pause,
   Play,
@@ -17,7 +21,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { ComoJugarSection, SkinsSection, TemarioSection } from './components/MenuSections';
-import { seminaryAudio } from './game/audio';
+import { MUSIC_TRACKS, seminaryAudio, type MusicTrackId } from './game/audio';
 import { LEVELS } from './game/levels';
 import { SeminaryRunnerEngine } from './game/SeminaryRunnerEngine';
 import {
@@ -69,11 +73,17 @@ export default function App() {
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [menuSection, setMenuSection] = useState<MenuSection>('niveles');
   const [muted, setMuted] = useState(false);
+  const [selectedTrack, setSelectedTrack] = useState<MusicTrackId>(() =>
+    seminaryAudio.getSelectedTrack(),
+  );
+  const [musicMenuOpen, setMusicMenuOpen] = useState(false);
+  const [victorySummaryHidden, setVictorySummaryHidden] = useState(false);
   const [quoteIndex, setQuoteIndex] = useState(() =>
     Math.floor(Math.random() * WISDOM_ENTRIES.length),
   );
   const [quoteVisible, setQuoteVisible] = useState(true);
   const quoteSwapTimeoutRef = useRef<number | null>(null);
+  const musicDropdownRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -122,6 +132,17 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [hud.phase, quoteIndex]);
 
+  useEffect(() => {
+    if (!musicMenuOpen) return;
+    const handleOutsideClick = (e: PointerEvent) => {
+      if (musicDropdownRef.current && !musicDropdownRef.current.contains(e.target as Node)) {
+        setMusicMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutsideClick);
+    return () => window.removeEventListener('pointerdown', handleOutsideClick);
+  }, [musicMenuOpen]);
+
   const handleToggleMute = () => {
     const next = !muted;
     setMuted(next);
@@ -133,6 +154,22 @@ export default function App() {
         seminaryAudio.startMusic();
       }
     }
+  };
+
+  const handleSelectTrack = (trackId: MusicTrackId) => {
+    setSelectedTrack(trackId);
+    seminaryAudio.setTrack(trackId);
+    seminaryAudio.unlockMenuMusicIfNeeded();
+    if (muted) {
+      setMuted(false);
+      seminaryAudio.setMuted(false);
+    }
+    if (hud.phase === 'menu') {
+      seminaryAudio.startMenuMusic();
+    } else if (hud.phase === 'playing') {
+      seminaryAudio.startMusic();
+    }
+    setMusicMenuOpen(false);
   };
 
   const handleSelectLevel = (levelId: number) => {
@@ -162,19 +199,25 @@ export default function App() {
   };
 
   const handleStart = (levelId?: number) => {
+    setVictorySummaryHidden(false);
+    setMusicMenuOpen(false);
     engineRef.current?.startGame(levelId ?? hud.levelId);
   };
 
   const handleReturnMenu = () => {
+    setVictorySummaryHidden(false);
+    setMusicMenuOpen(false);
     engineRef.current?.returnToMenu();
     engineRef.current?.setMenuSection(menuSection);
   };
 
   const handleTogglePause = () => {
+    setMusicMenuOpen(false);
     engineRef.current?.togglePause();
   };
 
   const selectedLevel = LEVELS.find((l) => l.id === hud.levelId) ?? LEVELS[0];
+  const currentTrackObj = MUSIC_TRACKS.find((t) => t.id === selectedTrack) ?? MUSIC_TRACKS[0];
   const currentQuote = WISDOM_ENTRIES[quoteIndex % WISDOM_ENTRIES.length];
   const distanceProgress = Math.min(1, hud.distanceMeters / Math.max(1, hud.targetDistance));
 
@@ -307,11 +350,69 @@ export default function App() {
 
           {/* Action Controls */}
           <div className="pointer-events-auto flex items-center gap-2 shrink-0">
+            <div ref={musicDropdownRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  seminaryAudio.unlockMenuMusicIfNeeded();
+                  setMusicMenuOpen((prev) => !prev);
+                }}
+                aria-expanded={musicMenuOpen}
+                aria-label="Cambiar canción"
+                className="flex h-10 items-center gap-2 border border-amber-200/20 bg-[#1a130e]/90 px-3 text-xs font-semibold text-amber-100 hover:bg-[#2b2018] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400 cursor-pointer"
+              >
+                <Music className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                <span className="hidden sm:inline">{currentTrackObj.name}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-stone-400 transition-transform ${
+                    musicMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {musicMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Seleccionar canción"
+                  className="absolute right-0 mt-1.5 z-40 w-68 border border-amber-200/25 bg-[#1a130e] p-1.5 shadow-2xl"
+                >
+                  <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-300/85 border-b border-amber-200/10">
+                    Canción y ambiente sonoro
+                  </div>
+                  <div className="mt-1 flex flex-col gap-0.5">
+                    {MUSIC_TRACKS.map((track) => {
+                      const active = track.id === selectedTrack;
+                      return (
+                        <button
+                          key={track.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => handleSelectTrack(track.id)}
+                          className={`flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-amber-500/20 text-amber-100 border border-amber-400/50'
+                              : 'text-stone-200 hover:bg-[#2a1f17] border border-transparent'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold truncate">{track.name}</div>
+                            <div className="text-[11px] text-stone-400 truncate">{track.mood}</div>
+                          </div>
+                          {active && <Check className="h-3.5 w-3.5 text-amber-400 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={handleToggleMute}
               aria-label={muted ? 'Activar sonido' : 'Silenciar sonido'}
-              className="flex h-10 w-10 items-center justify-center border border-amber-200/20 bg-[#1a130e]/85 text-amber-100 hover:bg-[#2b2018] transition-colors focus-visible:outline-2 focus-visible:outline-amber-400 cursor-pointer"
+              className="flex h-10 w-10 items-center justify-center border border-amber-200/20 bg-[#1a130e]/90 text-amber-100 hover:bg-[#2b2018] transition-colors focus-visible:outline-2 focus-visible:outline-amber-400 cursor-pointer"
             >
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
@@ -321,7 +422,7 @@ export default function App() {
                 type="button"
                 onClick={handleTogglePause}
                 aria-label={hud.phase === 'paused' ? 'Continuar' : 'Pausa'}
-                className="flex h-10 items-center gap-2 border border-amber-200/20 bg-[#1a130e]/85 px-3.5 text-xs font-semibold text-amber-100 hover:bg-[#2b2018] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400 cursor-pointer"
+                className="flex h-10 items-center gap-2 border border-amber-200/20 bg-[#1a130e]/90 px-3.5 text-xs font-semibold text-amber-100 hover:bg-[#2b2018] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400 cursor-pointer"
               >
                 {hud.phase === 'paused' ? (
                   <>
@@ -715,12 +816,41 @@ export default function App() {
       {/* Pause Overlay */}
       {hud.phase === 'paused' && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 p-4">
-          <div className="w-full max-w-sm border border-amber-200/25 bg-[#1a130e]/95 p-7 text-center shadow-2xl">
+          <div className="w-full max-w-md border border-amber-200/25 bg-[#1a130e]/95 p-7 text-center shadow-2xl">
             <h2 className="font-display text-2xl font-bold text-amber-50">Juego en pausa</h2>
             <p className="mt-2 text-sm text-stone-300">
               Nivel {hud.levelId}: {hud.levelTitle} · La Desidia Espiritual acecha detrás de ti.
             </p>
-            <div className="mt-6 flex flex-col gap-3">
+
+            <div className="mt-5 border border-amber-200/15 bg-[#221912] p-3 text-left">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                <span>Canción de fondo</span>
+                <span className="text-stone-400 normal-case font-normal">
+                  {currentTrackObj.name}
+                </span>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                {MUSIC_TRACKS.map((track) => {
+                  const active = track.id === selectedTrack;
+                  return (
+                    <button
+                      key={track.id}
+                      type="button"
+                      onClick={() => handleSelectTrack(track.id)}
+                      className={`px-2.5 py-1.5 text-left text-xs font-medium transition-colors truncate cursor-pointer ${
+                        active
+                          ? 'bg-amber-500 text-stone-950 font-semibold'
+                          : 'bg-[#1a130e] text-stone-300 hover:bg-[#2d2118] border border-amber-200/10'
+                      }`}
+                    >
+                      {track.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-3">
               <button
                 type="button"
                 onClick={handleTogglePause}
@@ -753,94 +883,148 @@ export default function App() {
       {/* Level Victory Overlay (bottom-anchored so the upper half reveals the live 3D level victory animation) */}
       {hud.phase === 'victory' && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-end justify-center p-4 sm:pb-6">
-          <div className="pointer-events-auto w-full max-w-2xl max-h-[54vh] overflow-y-auto border border-amber-300/35 bg-[#1a130e]/94 p-5 sm:p-6 shadow-2xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200/15 pb-3">
-              <div>
-                <p className="text-xs font-medium tracking-wide text-emerald-300">
-                  Nivel {hud.levelId} completado · Meta de{' '}
-                  <span className="font-mono-tabular">
-                    {hud.targetDistance.toLocaleString('es-ES')} m
+          {victorySummaryHidden ? (
+            <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 w-full max-w-xl border border-amber-300/35 bg-[#1a130e]/94 px-4 py-3 shadow-2xl">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-emerald-300">
+                  Nivel {hud.levelId} superado · {hud.levelTitle}
+                </div>
+                <div className="text-[11px] text-stone-400">
+                  Observando la animación del emblema del nivel
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setVictorySummaryHidden(false)}
+                  className="inline-flex items-center gap-1.5 border border-amber-200/25 bg-[#251b14] hover:bg-[#32241b] px-3 py-2 text-xs font-semibold text-amber-100 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>Ver resumen</span>
+                </button>
+                {hud.levelId < LEVELS.length && (
+                  <button
+                    type="button"
+                    onClick={() => handleStart(hud.levelId + 1)}
+                    className="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 px-3.5 py-2 text-xs font-bold text-stone-950 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <span>Siguiente</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="pointer-events-auto w-full max-w-2xl max-h-[56vh] overflow-y-auto border border-amber-300/35 bg-[#1a130e]/94 p-5 sm:p-6 shadow-2xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200/15 pb-3">
+                <div>
+                  <p className="text-xs font-medium tracking-wide text-emerald-300">
+                    Nivel {hud.levelId} completado · Meta de{' '}
+                    <span className="font-mono-tabular">
+                      {hud.targetDistance.toLocaleString('es-ES')} m
+                    </span>
+                  </p>
+                  <h2 className="font-display mt-0.5 text-2xl sm:text-3xl font-extrabold text-amber-50">
+                    {hud.levelTitle}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setVictorySummaryHidden(true)}
+                  className="inline-flex items-center gap-1.5 self-start sm:self-center border border-amber-200/20 bg-[#251b14] hover:bg-[#32241b] px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <EyeOff className="h-3.5 w-3.5" />
+                  <span>Ver animación 3D</span>
+                </button>
+              </div>
+
+              <div className="mt-3.5 border border-amber-200/15 bg-[#221912] px-4 py-3 text-left">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                    Resumen del nivel
                   </span>
+                  <span className="text-[11px] text-stone-400">{selectedLevel.subtitle}</span>
+                </div>
+                <p className="mt-1 text-xs sm:text-sm leading-relaxed text-amber-50/95">
+                  {selectedLevel.victorySummary}
                 </p>
-                <h2 className="font-display mt-0.5 text-2xl sm:text-3xl font-extrabold text-amber-50">
-                  {hud.levelTitle}
-                </h2>
+                <ul className="mt-2.5 space-y-1.5 border-t border-amber-200/10 pt-2.5">
+                  {selectedLevel.keyPoints.map((point) => (
+                    <li
+                      key={point}
+                      className="flex items-start gap-2 text-xs leading-relaxed text-stone-200"
+                    >
+                      <Check className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <span className="text-xs text-stone-400">{selectedLevel.subtitle}</span>
-            </div>
 
-            <div className="mt-3.5 border border-amber-200/15 bg-[#221912] px-4 py-3 text-left">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
-                Resumen del nivel
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-3 border-y border-amber-200/15 py-3 text-center">
+                <div>
+                  <div className="text-[11px] text-stone-400">Puntuación</div>
+                  <div className="font-mono-tabular mt-0.5 text-lg font-bold text-amber-50">
+                    {hud.score.toLocaleString('es-ES')}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-stone-400">Distancia</div>
+                  <div className="font-mono-tabular mt-0.5 text-lg font-bold text-stone-100">
+                    {hud.distanceMeters.toLocaleString('es-ES')} m
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-stone-400">Medallas</div>
+                  <div className="font-mono-tabular mt-0.5 text-lg font-bold text-amber-400">
+                    +{hud.medals}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-stone-400">Catequesis</div>
+                  <div className="font-mono-tabular mt-0.5 text-lg font-bold text-emerald-300">
+                    {hud.quizCorrectCount}/{hud.quizTotalCount}
+                  </div>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <div className="text-[11px] text-stone-400">Racha máx.</div>
+                  <div className="font-mono-tabular mt-0.5 text-lg font-bold text-amber-300">
+                    x{hud.maxMultiplier}
+                  </div>
+                </div>
               </div>
-              <p className="mt-1 text-xs sm:text-sm leading-relaxed text-amber-50/95">
-                {selectedLevel.victorySummary}
-              </p>
-            </div>
 
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-3 border-y border-amber-200/15 py-3 text-center">
-              <div>
-                <div className="text-[11px] text-stone-400">Puntuación</div>
-                <div className="font-mono-tabular mt-0.5 text-lg font-bold text-amber-50">
-                  {hud.score.toLocaleString('es-ES')}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-stone-400">Distancia</div>
-                <div className="font-mono-tabular mt-0.5 text-lg font-bold text-stone-100">
-                  {hud.distanceMeters.toLocaleString('es-ES')} m
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-stone-400">Medallas</div>
-                <div className="font-mono-tabular mt-0.5 text-lg font-bold text-amber-400">
-                  +{hud.medals}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-stone-400">Catequesis</div>
-                <div className="font-mono-tabular mt-0.5 text-lg font-bold text-emerald-300">
-                  {hud.quizCorrectCount}/{hud.quizTotalCount}
-                </div>
-              </div>
-              <div className="col-span-2 sm:col-span-1">
-                <div className="text-[11px] text-stone-400">Racha máx.</div>
-                <div className="font-mono-tabular mt-0.5 text-lg font-bold text-amber-300">
-                  x{hud.maxMultiplier}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-col sm:flex-row items-center gap-3">
-              {hud.levelId < LEVELS.length ? (
+              <div className="mt-4 flex flex-col sm:flex-row items-center gap-3">
+                {hud.levelId < LEVELS.length ? (
+                  <button
+                    type="button"
+                    onClick={() => handleStart(hud.levelId + 1)}
+                    className="flex w-full sm:flex-1 items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 px-5 py-2.5 text-sm font-bold text-stone-950 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                    <span>Siguiente nivel</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleStart(hud.levelId)}
+                    className="flex w-full sm:flex-1 items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 px-5 py-2.5 text-sm font-bold text-stone-950 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Repetir nivel</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => handleStart(hud.levelId + 1)}
-                  className="flex w-full sm:flex-1 items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 px-5 py-2.5 text-sm font-bold text-stone-950 transition-colors whitespace-nowrap cursor-pointer"
+                  onClick={handleReturnMenu}
+                  className="flex w-full sm:w-auto items-center justify-center gap-2 border border-amber-200/25 bg-transparent hover:bg-white/5 px-4 py-2.5 text-sm font-semibold text-amber-100 transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <Play className="h-4 w-4 fill-current" />
-                  <span>Siguiente nivel</span>
+                  <LayoutGrid className="h-4 w-4" />
+                  <span>Niveles</span>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleStart(hud.levelId)}
-                  className="flex w-full sm:flex-1 items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 px-5 py-2.5 text-sm font-bold text-stone-950 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  <span>Repetir nivel</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleReturnMenu}
-                className="flex w-full sm:w-auto items-center justify-center gap-2 border border-amber-200/25 bg-transparent hover:bg-white/5 px-4 py-2.5 text-sm font-semibold text-amber-100 transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <LayoutGrid className="h-4 w-4" />
-                <span>Niveles</span>
-              </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
