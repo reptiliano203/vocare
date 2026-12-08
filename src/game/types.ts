@@ -106,6 +106,7 @@ export interface HudSnapshot {
   quiz: QuizState | null;
   quizCorrectCount: number;
   quizTotalCount: number;
+  ordinationAct: number;
   webglError: string | null;
 }
 

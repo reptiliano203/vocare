@@ -34,6 +34,8 @@ export interface CharacterRig {
   sashTail?: THREE.Mesh;
   hourglassGroup?: THREE.Group;
   footAura?: THREE.Mesh;
+  chasubleGroup?: THREE.Group;
+  priestChalice?: THREE.Group;
 }
 
 export interface MaterialLibrary {
@@ -97,6 +99,7 @@ export interface MaterialLibrary {
   objBookTertiary: THREE.MeshStandardMaterial;
   objMetal: THREE.MeshStandardMaterial;
   objGold: THREE.MeshStandardMaterial;
+  chasubleSilk: THREE.MeshStandardMaterial;
   dispose: () => void;
 }
 
@@ -489,6 +492,15 @@ export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialL
     metalness: 0.92,
   });
 
+  const chasubleSilk = new THREE.MeshStandardMaterial({
+    color: 0xfbf6e8,
+    emissive: new THREE.Color(0x2a1f0a),
+    emissiveIntensity: 0.16,
+    roughness: 0.42,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+  });
+
   const all: THREE.Material[] = [
     floor,
     carpet,
@@ -550,6 +562,7 @@ export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialL
     objBookTertiary,
     objMetal,
     objGold,
+    chasubleSilk,
   ];
 
   return {
@@ -613,6 +626,7 @@ export function createMaterialLibrary(textures: ProceduralTextureSet): MaterialL
     objBookTertiary,
     objMetal,
     objGold,
+    chasubleSilk,
     dispose: () => {
       all.forEach((m) => m.dispose());
     },
@@ -896,6 +910,25 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
   const { armGroup: rightArm, forearmGroup: rightForearm } = makeArticulatedArm(0.32);
   bodyPivot.add(leftArm, rightArm);
 
+  // Wearable Priestly Chasuble & Stole (vested during Level 10 Ordination Finale)
+  const chasubleGroup = createChasubleMeshGroup(mats);
+  chasubleGroup.visible = false;
+  bodyPivot.add(chasubleGroup);
+
+  // Golden Eucharistic Chalice held in right hand after ordination
+  const priestChalice = new THREE.Group();
+  priestChalice.position.set(0, -0.24, -0.09);
+  const chFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.085, 0.14, 12), mats.gold);
+  chFoot.position.y = -0.03;
+  const chCup = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.04, 0.13, 14), mats.gold);
+  chCup.position.y = 0.085;
+  const chHost = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.018, 16), mats.paper);
+  chHost.rotation.x = Math.PI / 2;
+  chHost.position.y = 0.21;
+  priestChalice.add(chFoot, chCup, chHost);
+  priestChalice.visible = false;
+  rightForearm.add(priestChalice);
+
   enableShadows(bodyPivot, true, true);
   return {
     group,
@@ -919,7 +952,82 @@ export function createSeminaristaModel(mats: MaterialLibrary): CharacterRig {
     rosaryGroup,
     buttonsGroup,
     sashTail,
+    chasubleGroup,
+    priestChalice,
   };
+}
+
+export function createChasubleMeshGroup(mats: MaterialLibrary): THREE.Group {
+  const chasuble = new THREE.Group();
+
+  // Golden neckband collar
+  const neckGold = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.032, 8, 20), mats.gold);
+  neckGold.rotation.x = Math.PI / 2;
+  neckGold.position.y = 1.545;
+  chasuble.add(neckGold);
+
+  // Draped shoulder yoke
+  const shoulderCape = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.185, 0.4, 0.19, 18, 1, false),
+    mats.chasubleSilk,
+  );
+  shoulderCape.position.set(0, 1.46, 0);
+  shoulderCape.scale.z = 0.84;
+  chasuble.add(shoulderCape);
+
+  // Front & back curved gothic panels (sides open for arms)
+  const frontPanel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.265, 0.405, 0.94, 16, 1, false, Math.PI * 0.72, Math.PI * 0.56),
+    mats.chasubleSilk,
+  );
+  frontPanel.position.y = 1.07;
+  const backPanel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.265, 0.405, 0.94, 16, 1, false, -Math.PI * 0.28, Math.PI * 0.56),
+    mats.chasubleSilk,
+  );
+  backPanel.position.y = 1.07;
+  chasuble.add(frontPanel, backPanel);
+
+  // Front & back golden hem trim arcs
+  const frontTrim = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.4, 0.408, 0.055, 16, 1, true, Math.PI * 0.72, Math.PI * 0.56),
+    mats.gold,
+  );
+  frontTrim.position.y = 0.625;
+  const backTrim = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.4, 0.408, 0.055, 16, 1, true, -Math.PI * 0.28, Math.PI * 0.56),
+    mats.gold,
+  );
+  backTrim.position.y = 0.625;
+  chasuble.add(frontTrim, backTrim);
+
+  // Front golden liturgical cross orphrey (tilted cleanly to match panel slope)
+  const frontOrphreyV = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.84, 0.03), mats.gold);
+  frontOrphreyV.position.set(0, 1.05, -0.34);
+  frontOrphreyV.rotation.x = 0.145;
+  const frontOrphreyH = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.075, 0.03), mats.gold);
+  frontOrphreyH.position.set(0, 1.29, -0.305);
+  frontOrphreyH.rotation.x = 0.145;
+  chasuble.add(frontOrphreyV, frontOrphreyH);
+
+  // Back golden cross orphrey
+  const backOrphreyV = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.84, 0.03), mats.gold);
+  backOrphreyV.position.set(0, 1.05, 0.34);
+  backOrphreyV.rotation.x = -0.145;
+  const backOrphreyH = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.075, 0.03), mats.gold);
+  backOrphreyH.position.set(0, 1.29, 0.305);
+  backOrphreyH.rotation.x = -0.145;
+  chasuble.add(backOrphreyV, backOrphreyH);
+
+  // Priestly stole ribbons peeking below the front hem
+  for (const sx of [-0.11, 0.11]) {
+    const stoleEnd = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.025), mats.gold);
+    stoleEnd.position.set(sx, 0.54, -0.34);
+    stoleEnd.rotation.z = sx < 0 ? 0.08 : -0.08;
+    chasuble.add(stoleEnd);
+  }
+
+  return chasuble;
 }
 
 /**
@@ -2437,4 +2545,485 @@ export function createLevelVictoryEmblem(levelId: number, mats: MaterialLibrary)
 
 export function laneIndexToX(lane: number): number {
   return (lane - 1) * LANE_WIDTH;
+}
+
+export interface OrdinationCrowdMember {
+  group: THREE.Group;
+  leftArm: THREE.Group;
+  rightArm: THREE.Group;
+  head: THREE.Group;
+  baseY: number;
+  phase: number;
+  isClergy: boolean;
+}
+
+export interface OrdinationBishopRig {
+  group: THREE.Group;
+  bodyPivot: THREE.Group;
+  head: THREE.Group;
+  leftArm: THREE.Group;
+  rightArm: THREE.Group;
+  leftForearm: THREE.Group;
+  rightForearm: THREE.Group;
+}
+
+export interface OrdinationAcolyteRig {
+  group: THREE.Group;
+  leftArm: THREE.Group;
+  rightArm: THREE.Group;
+  head: THREE.Group;
+  chaliceProp?: THREE.Group;
+}
+
+export interface OrdinationStageRefs {
+  root: THREE.Group;
+  bishop: OrdinationBishopRig;
+  acolyteLeft: OrdinationAcolyteRig;
+  acolyteRight: OrdinationAcolyteRig;
+  descendingChasuble: THREE.Group;
+  blessingHalo: THREE.Mesh;
+  crowd: OrdinationCrowdMember[];
+  sunbeams: THREE.Mesh[];
+  extraMaterials: THREE.Material[];
+}
+
+/**
+ * Full 3D Cathedral Sanctuary stage for the Priestly Ordination finale (Level 10 victory):
+ * High altar, stained glass, golden light beams, ordaining Bishop with mitre & crosier,
+ * assisting clergy, descending priestly chasuble, and 36 celebrating faithful in the nave pews.
+ */
+export function createOrdinationStage(mats: MaterialLibrary): OrdinationStageRefs {
+  const root = new THREE.Group();
+  const extraMaterials: THREE.Material[] = [];
+
+  const sunbeamMat = new THREE.MeshBasicMaterial({
+    color: 0xffe49c,
+    transparent: true,
+    opacity: 0.11,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  extraMaterials.push(sunbeamMat);
+
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0xffdf78,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  extraMaterials.push(haloMat);
+
+  const crowdPaletteHex = [
+    0x274c77, // navy blue
+    0x8b2635, // deep burgundy
+    0x2d6a4f, // forest green
+    0x6b4c35, // warm brown
+    0x4a3b69, // plum violet
+    0xb5833d, // ochre gold
+    0x334155, // slate
+    0xd6cbb8, // cream linen
+  ];
+  const crowdMats = crowdPaletteHex.map((hex) => {
+    const m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.78, metalness: 0.04 });
+    extraMaterials.push(m);
+    return m;
+  });
+
+  // 1. Cathedral Nave Floor & Crimson Processional Runner
+  const naveFloor = new THREE.Mesh(new THREE.PlaneGeometry(24, 34), mats.whiteMarble);
+  naveFloor.rotation.x = -Math.PI / 2;
+  naveFloor.position.set(0, 0, -1);
+  naveFloor.receiveShadow = true;
+  root.add(naveFloor);
+
+  const centerCarpet = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 22), mats.carpet);
+  centerCarpet.rotation.x = -Math.PI / 2;
+  centerCarpet.position.set(0, 0.014, 1.5);
+  centerCarpet.receiveShadow = true;
+  root.add(centerCarpet);
+
+  // Golden border strips along the processional runner
+  for (const sx of [-1.62, 1.62]) {
+    const border = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 22), mats.gold);
+    border.position.set(sx, 0.015, 1.5);
+    root.add(border);
+  }
+
+  // 2. Sanctuary Presbytery Steps & High Altar
+  const step1 = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.18, 9.2), mats.whiteMarble);
+  step1.position.set(0, 0.09, -6.2);
+  step1.receiveShadow = true;
+  const step2 = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.18, 7.6), mats.whiteMarble);
+  step2.position.set(0, 0.27, -6.9);
+  step2.receiveShadow = true;
+  const sanctuaryCarpet = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 7.2), mats.crimsonVelvet);
+  sanctuaryCarpet.rotation.x = -Math.PI / 2;
+  sanctuaryCarpet.position.set(0, 0.368, -6.9);
+  root.add(step1, step2, sanctuaryCarpet);
+
+  // High Altar Mensa
+  const altarBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.05, 1.45), mats.whiteMarble);
+  altarBase.position.set(0, 0.88, -7.8);
+  const altarFrontal = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.82, 0.08), mats.crimsonVelvet);
+  altarFrontal.position.set(0, 0.85, -7.06);
+  const altarCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.1), mats.gold);
+  altarCrossV.position.set(0, 0.88, -7.03);
+  const altarCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.1), mats.gold);
+  altarCrossH.position.set(0, 0.96, -7.03);
+  const altarTop = new THREE.Mesh(new THREE.BoxGeometry(4.45, 0.12, 1.68), mats.paper);
+  altarTop.position.set(0, 1.44, -7.8);
+  root.add(altarBase, altarFrontal, altarCrossV, altarCrossH, altarTop);
+
+  // Golden Tabernacle & Altar Cross
+  const tabernacle = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.82, 0.58), mats.gold);
+  tabernacle.position.set(0, 1.9, -8.15);
+  const tabDome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.34, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    mats.gold,
+  );
+  tabDome.position.set(0, 2.31, -8.15);
+  const tabCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.95, 0.09), mats.gold);
+  tabCrossV.position.set(0, 2.9, -8.15);
+  const tabCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.11, 0.09), mats.gold);
+  tabCrossH.position.set(0, 3.12, -8.15);
+  root.add(tabernacle, tabDome, tabCrossV, tabCrossH);
+
+  // 6 Altar Candlesticks with flickering flames
+  for (const cx of [-1.85, -1.35, -0.88, 0.88, 1.35, 1.85]) {
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.12, 0.46, 10), mats.brass);
+    stick.position.set(cx, 1.72, -8.05);
+    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.34, 8), mats.paper);
+    candle.position.set(cx, 2.1, -8.05);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.16, 8), mats.candleFlame);
+    flame.name = 'flicker_flame';
+    flame.position.set(cx, 2.34, -8.05);
+    root.add(stick, candle, flame);
+  }
+
+  // 3. Cathedral Architecture: Apse Wall, Rose & Lancet Stained Glass, Nave Colonade & Overhead Arches
+  const apseWall = new THREE.Mesh(new THREE.BoxGeometry(20, 12, 0.8), mats.stone);
+  apseWall.position.set(0, 6, -12.4);
+  root.add(apseWall);
+
+  for (const wx of [-4.2, 0, 4.2]) {
+    const wH = wx === 0 ? 5.6 : 4.6;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.3, wH + 0.35, 0.25), mats.gold);
+    frame.position.set(wx, 5.2, -11.95);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.95, wH), mats.stainedGlass);
+    glass.position.set(wx, 5.2, -11.8);
+    root.add(frame, glass);
+  }
+
+  // Rose window high in the apse
+  const roseGlass = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.2, 24), mats.stainedGlass);
+  roseGlass.rotation.x = Math.PI / 2;
+  roseGlass.position.set(0, 9.6, -11.85);
+  const roseRing = new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.16, 10, 28), mats.gold);
+  roseRing.position.set(0, 9.6, -11.8);
+  root.add(roseGlass, roseRing);
+
+  // Side walls, stained glass bays & marble pillars enclosing the entire church
+  for (const side of [-1, 1]) {
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.7, 11.5, 34), mats.stone);
+    sideWall.position.set(side * 9.4, 5.75, -1);
+    root.add(sideWall);
+
+    for (let pz = -9; pz <= 11; pz += 5) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 7.6, 14), mats.whiteMarble);
+      col.position.set(side * 7.6, 3.8, pz);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.38, 1.05), mats.gold);
+      cap.position.set(side * 7.6, 7.75, pz);
+      root.add(col, cap);
+
+      if (pz < 11) {
+        const bayGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.4), mats.stainedGlass);
+        bayGlass.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+        bayGlass.position.set(side * 8.95, 4.8, pz + 2.5);
+        const bayFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.7, 2.9), mats.stoneTrim);
+        bayFrame.position.set(side * 9.0, 4.8, pz + 2.5);
+        root.add(bayFrame, bayGlass);
+      }
+    }
+  }
+
+  // Overhead Vault Arches & Ceiling
+  for (let az = -10; az <= 10; az += 5) {
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(7.6, 0.34, 8, 22, Math.PI), mats.stoneTrim);
+    arch.position.set(0, 7.6, az);
+    root.add(arch);
+  }
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(19.5, 34), mats.lapisVault);
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.set(0, 11.4, -1);
+  root.add(ceiling);
+
+  // Slanting Golden Sunbeams
+  const sunbeams: THREE.Mesh[] = [];
+  for (const bx of [-2.4, -0.7, 0.9, 2.6]) {
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.65, 11.5, 12, 1, true), sunbeamMat);
+    beam.position.set(bx, 4.8, -2.5);
+    beam.rotation.set(0.32, 0, bx * -0.06);
+    root.add(beam);
+    sunbeams.push(beam);
+  }
+
+  // Glowing floor blessing halo under the candidate
+  const blessingHalo = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.45, 32), haloMat);
+  blessingHalo.rotation.x = -Math.PI / 2;
+  blessingHalo.position.set(0, 0.03, -0.2);
+  root.add(blessingHalo);
+
+  // 4. Ordaining Bishop (white alb, golden chasuble, tall golden mitre, pastoral crosier)
+  const bishopGroup = new THREE.Group();
+  bishopGroup.position.set(0.95, 0.18, -2.5);
+  const bBody = new THREE.Group();
+  bishopGroup.add(bBody);
+
+  const bAlbSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.39, 0.78, 16), mats.paper);
+  bAlbSkirt.position.y = 0.42;
+  const bTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.25, 0.62, 14), mats.gold);
+  bTorso.position.y = 1.12;
+  const bChasubleFront = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.88, 0.08), mats.gold);
+  bChasubleFront.position.set(0, 1.0, 0.25);
+  const bChasubleTrim = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.84, 0.1), mats.crimsonVelvet);
+  bChasubleTrim.position.set(0, 1.0, 0.27);
+  bBody.add(bAlbSkirt, bTorso, bChasubleFront, bChasubleTrim);
+
+  const bHead = new THREE.Group();
+  bHead.position.set(0, 1.66, 0);
+  const bSkull = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), mats.skin);
+  const bBeard = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.2, 10), mats.hairSilver);
+  bBeard.position.set(0, -0.14, 0.12);
+  bBeard.rotation.x = Math.PI - 0.2;
+  const bMitreBase = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.195, 0.16, 14), mats.paper);
+  bMitreBase.position.y = 0.14;
+  const bMitrePeak = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.36, 4), mats.gold);
+  bMitrePeak.position.y = 0.39;
+  bMitrePeak.rotation.y = Math.PI / 4;
+  bHead.add(bSkull, bBeard, bMitreBase, bMitrePeak);
+  bBody.add(bHead);
+
+  const makeBishopArm = (xOff: number) => {
+    const arm = new THREE.Group();
+    arm.position.set(xOff, 1.38, 0);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.08, 0.24, 10), mats.gold);
+    upper.position.y = -0.12;
+    const forearm = new THREE.Group();
+    forearm.position.set(0, -0.23, 0);
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.068, 0.22, 10), mats.paper);
+    lower.position.y = -0.11;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), mats.skin);
+    hand.position.y = -0.24;
+    forearm.add(lower, hand);
+    arm.add(upper, forearm);
+    return { arm, forearm };
+  };
+  const { arm: bLeftArm, forearm: bLeftForearm } = makeBishopArm(-0.33);
+  const { arm: bRightArm, forearm: bRightForearm } = makeBishopArm(0.33);
+  bBody.add(bLeftArm, bRightArm);
+
+  // Pastoral Crosier (Báculo) in Bishop's left hand
+  const crosierStaff = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 2.05, 8), mats.gold);
+  crosierStaff.position.set(0, 0.2, 0.14);
+  const crosierHook = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.028, 8, 16, Math.PI * 1.45), mats.gold);
+  crosierHook.position.set(0, 1.24, 0.14);
+  crosierHook.rotation.y = Math.PI / 2;
+  bLeftForearm.add(crosierStaff, crosierHook);
+
+  enableShadows(bishopGroup, true, true);
+  root.add(bishopGroup);
+
+  // 5. Two Assisting Clergy / Acolytes on the Sanctuary Steps
+  const makeAcolyte = (xPos: number, yPos: number, zPos: number, withChalice: boolean): OrdinationAcolyteRig => {
+    const ag = new THREE.Group();
+    ag.position.set(xPos, yPos, zPos);
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.33, 0.72, 14), mats.paper);
+    skirt.position.y = 0.36;
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.21, 0.56, 12), mats.paper);
+    torso.position.y = 1.0;
+    const stole = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, 0.48), mats.gold);
+    stole.position.y = 0.96;
+    const aHead = new THREE.Group();
+    aHead.position.set(0, 1.48, 0);
+    const aSkull = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), mats.skin);
+    const aHair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.176, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      mats.hairDark,
+    );
+    aHead.add(aSkull, aHair);
+
+    const lArm = new THREE.Group();
+    lArm.position.set(-0.27, 1.24, 0);
+    const lMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.42, 8), mats.paper);
+    lMesh.position.y = -0.21;
+    lArm.add(lMesh);
+
+    const rArm = new THREE.Group();
+    rArm.position.set(0.27, 1.24, 0);
+    const rMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.42, 8), mats.paper);
+    rMesh.position.y = -0.21;
+    rArm.add(rMesh);
+
+    let chaliceProp: THREE.Group | undefined;
+    if (withChalice) {
+      chaliceProp = new THREE.Group();
+      chaliceProp.position.set(0, -0.35, 0.25);
+      const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.04, 14), mats.crimsonVelvet);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.04, 0.18, 12), mats.gold);
+      cup.position.y = 0.12;
+      chaliceProp.add(tray, cup);
+      ag.add(chaliceProp);
+    }
+
+    ag.add(skirt, torso, stole, aHead, lArm, rArm);
+    enableShadows(ag, true, true);
+    root.add(ag);
+    return { group: ag, leftArm: lArm, rightArm: rArm, head: aHead, chaliceProp };
+  };
+
+  const acolyteLeft = makeAcolyte(-1.3, 0.18, -2.55, true);
+  const acolyteRight = makeAcolyte(2.15, 0.0, -1.6, false);
+
+  // 6. Descending Ceremonial Chasuble (lowers onto Candidate in Act 2)
+  const descendingChasuble = createChasubleMeshGroup(mats);
+  descendingChasuble.position.set(0, 1.4, -0.2);
+  descendingChasuble.visible = false;
+  root.add(descendingChasuble);
+
+  // 7. Church Pews & 36 Celebrating Congregation Members + Fellow Seminarians
+  const crowd: OrdinationCrowdMember[] = [];
+  const spawnCrowdPerson = (
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    clothMat: THREE.Material,
+    isClergy: boolean,
+    idx: number,
+  ) => {
+    const pg = new THREE.Group();
+    pg.position.set(x, y, z);
+    pg.rotation.y = rotY;
+
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.66, 10), clothMat);
+    lower.position.y = 0.33;
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.52, 10), clothMat);
+    upper.position.y = 0.92;
+    if (isClergy) {
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.06, 10), mats.paper);
+      collar.position.y = 1.2;
+      pg.add(collar);
+    }
+
+    const pHead = new THREE.Group();
+    pHead.position.set(0, 1.36, 0);
+    const pSkull = new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 10), mats.skin);
+    const pHair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.162, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      idx % 4 === 0 ? mats.hairSilver : mats.hairDark,
+    );
+    pHead.add(pSkull, pHair);
+
+    const pLeftArm = new THREE.Group();
+    pLeftArm.position.set(-0.24, 1.12, 0);
+    const pLeftMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.4, 8), clothMat);
+    pLeftMesh.position.y = -0.2;
+    pLeftArm.add(pLeftMesh);
+
+    const pRightArm = new THREE.Group();
+    pRightArm.position.set(0.24, 1.12, 0);
+    const pRightMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.4, 8), clothMat);
+    pRightMesh.position.y = -0.2;
+    if (idx % 3 === 0) {
+      // Celebratory white/gold ribbon handkerchief
+      const hanky = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.02), mats.paper);
+      hanky.position.set(0, -0.44, 0);
+      pRightArm.add(hanky);
+    }
+    pRightArm.add(pRightMesh);
+
+    pg.add(lower, upper, pHead, pLeftArm, pRightArm);
+    root.add(pg);
+    crowd.push({
+      group: pg,
+      leftArm: pLeftArm,
+      rightArm: pRightArm,
+      head: pHead,
+      baseY: y,
+      phase: idx * 0.71,
+      isClergy,
+    });
+  };
+
+  let personIdx = 0;
+
+  // Side nave wooden pews + 24 congregation members (left & right flanks)
+  const pewZs = [-1.2, 1.1, 3.4, 5.7, 8.0];
+  for (const pz of pewZs) {
+    for (const side of [-1, 1]) {
+      const pewX = side * 4.55;
+      const pewSeat = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 0.56), mats.oak);
+      pewSeat.position.set(pewX, 0.44, pz);
+      const pewBack = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.62, 0.12), mats.oakDark);
+      pewBack.position.set(pewX, 0.72, pz + 0.24);
+      root.add(pewSeat, pewBack);
+
+      for (const offset of [-1.05, 0, 1.05]) {
+        const mat = crowdMats[personIdx % crowdMats.length];
+        spawnCrowdPerson(
+          pewX + offset,
+          0.0,
+          pz - 0.05,
+          side === -1 ? Math.PI * 0.86 : -Math.PI * 0.86,
+          mat,
+          false,
+          personIdx++,
+        );
+      }
+    }
+  }
+
+  // Center-rear choir/nave faithful (6 people across the nave behind the center aisle)
+  for (const rowZ of [5.2, 7.6]) {
+    for (const cx of [-1.45, 0, 1.45]) {
+      const mat = crowdMats[personIdx % crowdMats.length];
+      spawnCrowdPerson(cx, 0, rowZ, Math.PI, mat, false, personIdx++);
+    }
+  }
+
+  // 6 Fellow Seminarians in front sanctuary choir stalls
+  for (const side of [-1, 1]) {
+    for (const cz of [-4.1, -5.3, -6.5]) {
+      spawnCrowdPerson(
+        side * 3.85,
+        0.18,
+        cz,
+        side === -1 ? Math.PI * 0.35 : -Math.PI * 0.35,
+        mats.cassockBlack,
+        true,
+        personIdx++,
+      );
+    }
+  }
+
+  return {
+    root,
+    bishop: {
+      group: bishopGroup,
+      bodyPivot: bBody,
+      head: bHead,
+      leftArm: bLeftArm,
+      rightArm: bRightArm,
+      leftForearm: bLeftForearm,
+      rightForearm: bRightForearm,
+    },
+    acolyteLeft,
+    acolyteRight,
+    descendingChasuble,
+    blessingHalo,
+    crowd,
+    sunbeams,
+    extraMaterials,
+  };
 }

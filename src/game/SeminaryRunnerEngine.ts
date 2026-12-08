@@ -13,12 +13,14 @@ import {
   createMedalModel,
   createObjectSkinShowcaseGroup,
   createObstacleModel,
+  createOrdinationStage,
   createPowerupModel,
   createSeminaristaModel,
   createTurboPadModel,
   laneIndexToX,
   type CharacterRig,
   type MaterialLibrary,
+  type OrdinationStageRefs,
 } from './models';
 import {
   DEFAULT_DESIDIA_SKIN_ID,
@@ -188,6 +190,9 @@ export class SeminaryRunnerEngine {
   private shieldSphere!: THREE.Mesh;
   private objectShowcaseGroup!: THREE.Group;
   private victoryEmblemGroup: THREE.Group | null = null;
+  private ordinationStage: OrdinationStageRefs | null = null;
+  private ordinationAct = 0;
+  private ordinationVestedChimePlayed = false;
   private victoryBurstAccum = 0;
   private victoryStageTime = 0;
 
@@ -1161,14 +1166,71 @@ export class SeminaryRunnerEngine {
   }
 
   private clearVictoryEmblem(): void {
-    if (!this.victoryEmblemGroup || !this.scene) return;
-    this.scene.remove(this.victoryEmblemGroup);
-    this.victoryEmblemGroup.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        obj.geometry?.dispose();
+    if (this.victoryEmblemGroup && this.scene) {
+      this.scene.remove(this.victoryEmblemGroup);
+      this.victoryEmblemGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry?.dispose();
+        }
+      });
+      this.victoryEmblemGroup = null;
+    }
+
+    if (this.ordinationStage && this.scene) {
+      this.scene.remove(this.ordinationStage.root);
+      this.ordinationStage.root.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry?.dispose();
+        }
+      });
+      this.ordinationStage.extraMaterials.forEach((m) => m.dispose());
+      this.ordinationStage = null;
+    }
+
+    this.ordinationAct = 0;
+    this.ordinationVestedChimePlayed = false;
+
+    for (const seg of this.corridorSegments) {
+      seg.visible = true;
+    }
+    if (this.horizonLandmark) {
+      this.horizonLandmark.visible = true;
+    }
+    if (this.desidia) {
+      this.desidia.group.visible = true;
+    }
+    if (this.seminarista) {
+      if (this.seminarista.chasubleGroup) this.seminarista.chasubleGroup.visible = false;
+      if (this.seminarista.priestChalice) this.seminarista.priestChalice.visible = false;
+      this.applyActiveSkins();
+    }
+    if (this.scene) {
+      this.scene.fog = new THREE.FogExp2(
+        this.currentLevel.visuals.skyHorizonHex,
+        this.currentLevel.fogDensity,
+      );
+    }
+  }
+
+  public replayVictoryAnimation(): void {
+    if (this.phase !== 'victory') return;
+    this.victoryStageTime = 0;
+    this.ordinationVestedChimePlayed = false;
+    this.ordinationAct = this.currentLevel.id === 10 ? 1 : 0;
+    if (this.seminarista?.chasubleGroup) {
+      this.seminarista.chasubleGroup.visible = false;
+    }
+    if (this.seminarista?.priestChalice) {
+      this.seminarista.priestChalice.visible = false;
+    }
+    if (this.ordinationStage) {
+      this.ordinationStage.descendingChasuble.visible = false;
+      if (this.ordinationStage.acolyteLeft.chaliceProp) {
+        this.ordinationStage.acolyteLeft.chaliceProp.visible = true;
       }
-    });
-    this.victoryEmblemGroup = null;
+      this.applyActiveSkins();
+    }
+    this.emitHud();
   }
 
   private clearEntities(): void {
@@ -1427,11 +1489,37 @@ export class SeminaryRunnerEngine {
     this.stumbleTimer = 0;
 
     if (this.scene && this.mats) {
-      this.victoryEmblemGroup = createLevelVictoryEmblem(this.currentLevel.id, this.mats);
-      this.victoryEmblemGroup.position.set(0, 2.55, -0.45);
-      this.scene.add(this.victoryEmblemGroup);
+      if (this.currentLevel.id === 10) {
+        // Grand Cathedral Priestly Ordination Finale
+        for (const seg of this.corridorSegments) {
+          seg.visible = false;
+        }
+        if (this.horizonLandmark) {
+          this.horizonLandmark.visible = false;
+        }
+        if (this.desidia) {
+          this.desidia.group.visible = false;
+        }
+
+        this.ordinationStage = createOrdinationStage(this.mats);
+        this.scene.add(this.ordinationStage.root);
+        this.ordinationStage.root.traverse((obj) => {
+          if (obj.name === 'flicker_flame') {
+            this.flickerFlames.push(obj);
+          }
+        });
+
+        this.ordinationAct = 1;
+        this.ordinationVestedChimePlayed = false;
+        this.scene.fog = new THREE.FogExp2(0x4a3420, 0.0045);
+        this.emitParticles(24, 0, 2.2, -0.3, _colorGold, 4.8, 3.4, 1.25);
+      } else {
+        this.victoryEmblemGroup = createLevelVictoryEmblem(this.currentLevel.id, this.mats);
+        this.victoryEmblemGroup.position.set(0, 2.55, -0.45);
+        this.scene.add(this.victoryEmblemGroup);
+        this.emitParticles(28, 0, 2.35, -0.35, _colorGold, 5.4, 4.0, 1.35);
+      }
     }
-    this.emitParticles(28, 0, 2.35, -0.35, _colorGold, 5.4, 4.0, 1.35);
 
     seminaryAudio.stopMusic();
     seminaryAudio.playPowerup();
@@ -2095,6 +2183,11 @@ export class SeminaryRunnerEngine {
     const t = this.victoryStageTime;
     const lvlId = this.currentLevel.id;
 
+    if (lvlId === 10 && this.ordinationStage) {
+      this.updateOrdinationCeremony(dt, elapsed, t);
+      return;
+    }
+
     // Frame Seminarista at center facing camera with distinct level-themed celebration gestures
     this.seminarista.group.position.x = THREE.MathUtils.damp(this.seminarista.group.position.x, 0, 6, dt);
     this.seminarista.group.position.y = 0;
@@ -2262,6 +2355,242 @@ export class SeminaryRunnerEngine {
     this.camera.lookAt(0, 0.72, 0);
   }
 
+  private updateOrdinationCeremony(dt: number, elapsed: number, t: number): void {
+    const stage = this.ordinationStage!;
+    const newAct: 1 | 2 | 3 | 4 = t < 3.0 ? 1 : t < 6.2 ? 2 : t < 9.4 ? 3 : 4;
+    if (newAct !== this.ordinationAct) {
+      this.ordinationAct = newAct;
+      this.emitHud();
+    }
+
+    const sem = this.seminarista;
+    sem.group.position.set(0, 0, -0.2);
+    sem.group.scale.setScalar(1);
+
+    // Light beams & halo pulse
+    for (let i = 0; i < stage.sunbeams.length; i++) {
+      stage.sunbeams[i].rotation.z = (i - 1.5) * -0.05 + Math.sin(elapsed * 0.6 + i) * 0.02;
+    }
+    const haloScale =
+      newAct === 2 && t >= 5.3
+        ? 1.35 + Math.sin(elapsed * 8) * 0.08
+        : 1.0 + Math.sin(elapsed * 2.5) * 0.06;
+    stage.blessingHalo.scale.setScalar(haloScale);
+    stage.blessingHalo.rotation.z = elapsed * 0.5;
+
+    // 1. Candidate & Vesting Animation across the 4 liturgical acts
+    if (newAct === 1) {
+      // Act I: Reverent prayer & kneeling before the Bishop for Imposition of Hands
+      sem.group.rotation.y = THREE.MathUtils.damp(sem.group.rotation.y, 0.35, 5, dt);
+      sem.bodyPivot.position.y = THREE.MathUtils.damp(sem.bodyPivot.position.y, -0.18, 6, dt);
+      sem.bodyPivot.rotation.set(-0.14, 0, 0);
+      sem.head.rotation.set(0.24, 0, 0);
+      sem.leftArm.rotation.set(-0.75, 0, 0.28);
+      sem.rightArm.rotation.set(-0.75, 0, -0.28);
+      sem.leftForearm.rotation.x = 1.18;
+      sem.rightForearm.rotation.x = 1.18;
+      sem.leftLeg.rotation.x = 0.65;
+      sem.leftShin.rotation.x = -1.45;
+      sem.rightLeg.rotation.x = 0.35;
+      sem.rightShin.rotation.x = -1.1;
+
+      if (sem.chasubleGroup) sem.chasubleGroup.visible = false;
+      if (sem.priestChalice) sem.priestChalice.visible = false;
+      stage.descendingChasuble.visible = false;
+      if (stage.acolyteLeft.chaliceProp) stage.acolyteLeft.chaliceProp.visible = true;
+    } else if (newAct === 2) {
+      // Act II: Candidate rises & receives the White-and-Gold Priestly Chasuble
+      sem.group.rotation.y = THREE.MathUtils.damp(sem.group.rotation.y, 0.52, 4, dt);
+      sem.bodyPivot.position.y = THREE.MathUtils.damp(sem.bodyPivot.position.y, 0, 7, dt);
+      sem.bodyPivot.rotation.set(0, 0, 0);
+      sem.head.rotation.set(0.06, 0, 0);
+      sem.leftLeg.rotation.x = THREE.MathUtils.damp(sem.leftLeg.rotation.x, 0, 7, dt);
+      sem.leftShin.rotation.x = THREE.MathUtils.damp(sem.leftShin.rotation.x, 0, 7, dt);
+      sem.rightLeg.rotation.x = THREE.MathUtils.damp(sem.rightLeg.rotation.x, 0, 7, dt);
+      sem.rightShin.rotation.x = THREE.MathUtils.damp(sem.rightShin.rotation.x, 0, 7, dt);
+      sem.leftArm.rotation.set(-0.45, 0, 0.2);
+      sem.rightArm.rotation.set(-0.45, 0, -0.2);
+      sem.leftForearm.rotation.x = 0.95;
+      sem.rightForearm.rotation.x = 0.95;
+
+      const vestProgress = THREE.MathUtils.clamp((t - 3.0) / 2.4, 0, 1);
+      const eased = 1 - Math.pow(1 - vestProgress, 3);
+      if (vestProgress < 1) {
+        stage.descendingChasuble.visible = true;
+        stage.descendingChasuble.position.set(0, THREE.MathUtils.lerp(2.8, 0.02, eased), -0.2);
+        stage.descendingChasuble.rotation.y = sem.group.rotation.y;
+      } else {
+        stage.descendingChasuble.visible = false;
+        if (sem.chasubleGroup) sem.chasubleGroup.visible = true;
+        if (sem.mantleGroup) sem.mantleGroup.visible = false;
+        if (!this.ordinationVestedChimePlayed) {
+          this.ordinationVestedChimePlayed = true;
+          seminaryAudio.playPowerup();
+          seminaryAudio.playBellToll(false);
+          this.emitParticles(32, 0, 1.55, -0.2, _colorGold, 5.2, 4.2, 1.35);
+        }
+      }
+    } else if (newAct === 3) {
+      // Act III: Newly Ordained Priest turns to the congregation, lifting Chalice & giving First Blessing
+      if (sem.chasubleGroup) sem.chasubleGroup.visible = true;
+      if (sem.mantleGroup) sem.mantleGroup.visible = false;
+      if (sem.priestChalice) sem.priestChalice.visible = true;
+      stage.descendingChasuble.visible = false;
+      if (stage.acolyteLeft.chaliceProp) stage.acolyteLeft.chaliceProp.visible = false;
+
+      sem.group.rotation.y = THREE.MathUtils.damp(
+        sem.group.rotation.y,
+        Math.PI + Math.sin(elapsed * 0.9) * 0.14,
+        4.5,
+        dt,
+      );
+      sem.bodyPivot.position.y = Math.sin(elapsed * 2.4) * 0.02 + 0.02;
+      sem.bodyPivot.rotation.set(-0.02, Math.sin(elapsed * 1.1) * 0.08, 0);
+      sem.head.rotation.set(-0.08, Math.sin(elapsed * 1.1) * 0.12, 0);
+      sem.leftArm.rotation.set(-1.35 + Math.sin(elapsed * 3.0) * 0.12, 0, -0.25);
+      sem.leftForearm.rotation.x = 0.72;
+      sem.rightArm.rotation.set(-1.72 + Math.sin(elapsed * 2.2) * 0.1, 0, 0.18);
+      sem.rightForearm.rotation.x = 0.85;
+      sem.leftLeg.rotation.x = 0;
+      sem.rightLeg.rotation.x = 0;
+      sem.leftShin.rotation.x = 0;
+      sem.rightShin.rotation.x = 0;
+    } else {
+      // Act IV: Joyful thanksgiving & full cathedral celebration!
+      if (sem.chasubleGroup) sem.chasubleGroup.visible = true;
+      if (sem.mantleGroup) sem.mantleGroup.visible = false;
+      if (sem.priestChalice) sem.priestChalice.visible = true;
+      stage.descendingChasuble.visible = false;
+      if (stage.acolyteLeft.chaliceProp) stage.acolyteLeft.chaliceProp.visible = false;
+
+      sem.group.rotation.y = THREE.MathUtils.damp(
+        sem.group.rotation.y,
+        Math.PI + Math.sin(elapsed * 1.15) * 0.22,
+        4.5,
+        dt,
+      );
+      const hop = Math.abs(Math.sin(t * 4.2));
+      sem.bodyPivot.position.y = hop * 0.12;
+      sem.bodyPivot.rotation.set(-0.03, Math.sin(t * 2.1) * 0.1, 0);
+      sem.head.rotation.set(-0.1, Math.sin(t * 2.1) * 0.14, 0);
+      sem.leftArm.rotation.set(-2.15 + Math.sin(t * 6.4) * 0.24, 0, -0.28);
+      sem.leftForearm.rotation.x = 0.55;
+      sem.rightArm.rotation.set(-1.85 + Math.cos(t * 4.2) * 0.16, 0, 0.24);
+      sem.rightForearm.rotation.x = 0.78;
+      sem.leftLeg.rotation.x = Math.sin(t * 4.2) * 0.1;
+      sem.rightLeg.rotation.x = -Math.sin(t * 4.2) * 0.1;
+      sem.leftShin.rotation.x = 0;
+      sem.rightShin.rotation.x = 0;
+    }
+
+    // 2. Bishop & Acolytes Animation
+    const bishop = stage.bishop;
+    bishop.group.position.z = newAct <= 2 ? THREE.MathUtils.damp(bishop.group.position.z, -1.5, 4, dt) : THREE.MathUtils.damp(bishop.group.position.z, -2.35, 3, dt);
+    bishop.group.rotation.y = newAct <= 2 ? -0.36 : -0.1;
+    if (newAct === 1) {
+      bishop.rightArm.rotation.set(-1.38, 0, -0.15);
+      bishop.rightForearm.rotation.x = 0.65;
+      bishop.leftArm.rotation.set(-0.68, 0, 0.1);
+      bishop.leftForearm.rotation.x = 0.85;
+      bishop.head.rotation.set(0.14, 0, 0);
+    } else if (newAct === 2) {
+      bishop.rightArm.rotation.set(-1.45 + Math.sin(elapsed * 3) * 0.1, 0, -0.12);
+      bishop.rightForearm.rotation.x = 0.72;
+      bishop.leftArm.rotation.set(-0.9, 0, 0.12);
+      bishop.leftForearm.rotation.x = 0.78;
+      bishop.head.rotation.set(0.08, 0, 0);
+    } else {
+      // Bishop rejoices & raises crosier/hand in celebration
+      bishop.rightArm.rotation.set(-2.05 + Math.sin(elapsed * 5.2) * 0.24, 0, -0.2);
+      bishop.rightForearm.rotation.x = 0.6;
+      bishop.leftArm.rotation.set(-0.82 + Math.cos(elapsed * 4.2) * 0.14, 0, 0.12);
+      bishop.leftForearm.rotation.x = 0.85;
+      bishop.head.rotation.set(-0.08, Math.sin(elapsed * 1.4) * 0.14, 0);
+    }
+
+    // Acolytes applaud & celebrate in Acts 3 & 4
+    const celebrateFactor = newAct >= 3 ? 1 : 0;
+    stage.acolyteLeft.leftArm.rotation.x = celebrateFactor
+      ? -2.1 + Math.sin(elapsed * 6.8) * 0.35
+      : -0.65;
+    stage.acolyteLeft.rightArm.rotation.x = celebrateFactor
+      ? -2.1 + Math.cos(elapsed * 6.8) * 0.35
+      : -0.65;
+    stage.acolyteRight.leftArm.rotation.x = celebrateFactor
+      ? -2.2 + Math.cos(elapsed * 7.2) * 0.38
+      : -0.3;
+    stage.acolyteRight.rightArm.rotation.x = celebrateFactor
+      ? -2.2 + Math.sin(elapsed * 7.2) * 0.38
+      : -0.3;
+
+    // 3. Congregation Crowd Animation (reverent awe -> standing ovation, clapping & cheering!)
+    for (let i = 0; i < stage.crowd.length; i++) {
+      const p = stage.crowd[i];
+      if (newAct <= 2) {
+        p.group.position.y = p.baseY + Math.sin(elapsed * 2.0 + p.phase) * 0.015;
+        p.head.rotation.x = newAct === 1 ? 0.12 : -0.05;
+        p.leftArm.rotation.set(-0.55, 0, 0.18);
+        p.rightArm.rotation.set(-0.55, 0, -0.18);
+      } else {
+        const bounceFreq = newAct === 4 ? 6.5 : 4.6;
+        const bounceAmp = newAct === 4 ? 0.14 : 0.06;
+        p.group.position.y = p.baseY + Math.abs(Math.sin(elapsed * bounceFreq + p.phase)) * bounceAmp;
+        p.head.rotation.set(-0.1, Math.sin(elapsed * 2.4 + p.phase) * 0.18, 0);
+        p.leftArm.rotation.set(
+          -2.25 + Math.sin(elapsed * 7.6 + p.phase) * 0.42,
+          0,
+          -0.18,
+        );
+        p.rightArm.rotation.set(
+          -2.25 + Math.cos(elapsed * 7.6 + p.phase) * 0.42,
+          0,
+          0.18,
+        );
+      }
+    }
+
+    // Celebratory golden & white confetti/sparks rising through the sunbeams
+    this.victoryBurstAccum += dt;
+    const burstInterval = newAct >= 3 ? 0.24 : 0.55;
+    if (this.victoryBurstAccum >= burstInterval) {
+      this.victoryBurstAccum = 0;
+      const color = Math.random() < 0.65 ? _colorGold : _colorSky;
+      this.emitParticles(
+        newAct >= 3 ? 12 : 6,
+        (Math.random() - 0.5) * 5.2,
+        1.8 + Math.random() * 1.4,
+        (Math.random() - 0.5) * 4.5,
+        color,
+        5.5,
+        3.4,
+        1.1,
+      );
+    }
+
+    // 4. Sweeping Cathedral Cinematography
+    if (newAct === 1) {
+      _vec3A.set(2.35, 1.95, 2.3);
+      _vec3B.set(0.2, 1.15, -1.6);
+    } else if (newAct === 2) {
+      _vec3A.set(1.95, 1.85, 2.15);
+      _vec3B.set(0.05, 1.25, -0.45);
+    } else if (newAct === 3) {
+      _vec3A.set(-1.95, 2.3, -3.15);
+      _vec3B.set(0.1, 1.18, 2.2);
+    } else {
+      const panX = Math.sin((t - 9.4) * 0.42) * 2.35;
+      _vec3A.set(panX, 2.35 + Math.sin(elapsed * 0.7) * 0.14, -3.05);
+      _vec3B.set(0, 1.15, 2.5);
+    }
+
+    this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _vec3A.x, 2.6, dt);
+    this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _vec3A.y, 2.6, dt);
+    this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _vec3A.z, 2.6, dt);
+    this.camera.fov = THREE.MathUtils.damp(this.camera.fov, newAct >= 3 ? 62 : 56, 3, dt);
+    this.camera.updateProjectionMatrix();
+    this.camera.lookAt(_vec3B);
+  }
+
   private afterDraw(cb: () => void): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     if (typeof gl.fenceSync === 'function') {
@@ -2380,6 +2709,7 @@ export class SeminaryRunnerEngine {
       quiz: this.quiz ? { ...this.quiz } : null,
       quizCorrectCount: this.quizCorrectCount,
       quizTotalCount: this.quizTotalCount,
+      ordinationAct: this.ordinationAct,
       webglError: this.webglError,
     });
   }
@@ -2411,6 +2741,7 @@ export class SeminaryRunnerEngine {
       }
     });
 
+    this.ordinationStage?.extraMaterials.forEach((m) => m.dispose());
     this.envRenderTarget?.dispose();
     this.skyTexture?.dispose();
     this.mats?.dispose();

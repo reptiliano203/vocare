@@ -56,7 +56,15 @@ const INITIAL_HUD: HudSnapshot = {
   quiz: null,
   quizCorrectCount: 0,
   quizTotalCount: 0,
+  ordinationAct: 0,
   webglError: null,
+};
+
+const ORDINATION_ACT_LABELS: Record<number, string> = {
+  1: 'Acto I · Imposición de manos y oración consagratoria',
+  2: 'Acto II · Imposición de la casulla sacerdotal',
+  3: 'Acto III · Entrega del cáliz y primera bendición',
+  4: 'Acto IV · ¡Júbilo y celebración en toda la Iglesia!',
 };
 
 const MENU_TABS: Array<{ id: MenuSection; label: string }> = [
@@ -133,14 +141,29 @@ export default function App() {
   }, [hud.phase, quoteIndex]);
 
   useEffect(() => {
+    if (hud.phase === 'victory' && hud.levelId === 10) {
+      setVictorySummaryHidden(true);
+    }
+  }, [hud.phase, hud.levelId]);
+
+  useEffect(() => {
     if (!musicMenuOpen) return;
     const handleOutsideClick = (e: PointerEvent) => {
       if (musicDropdownRef.current && !musicDropdownRef.current.contains(e.target as Node)) {
         setMusicMenuOpen(false);
       }
     };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMusicMenuOpen(false);
+      }
+    };
     window.addEventListener('pointerdown', handleOutsideClick);
-    return () => window.removeEventListener('pointerdown', handleOutsideClick);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      window.removeEventListener('pointerdown', handleOutsideClick);
+      window.removeEventListener('keydown', handleEscape);
+    };
   }, [musicMenuOpen]);
 
   const handleToggleMute = () => {
@@ -234,7 +257,7 @@ export default function App() {
 
       {/* WebGL Error Fallback */}
       {hud.webglError && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#1b1410] p-6">
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#1b1410] p-6">
           <div className="max-w-md border border-amber-800/40 bg-[#251b15] p-6 text-center">
             <h2 className="font-display text-2xl font-bold text-amber-100">
               Gráficos 3D no disponibles
@@ -245,7 +268,7 @@ export default function App() {
       )}
 
       {/* Active HUD Layer */}
-      <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between p-4 sm:p-6">
+      <div className="pointer-events-none absolute inset-0 z-30 flex flex-col justify-between p-4 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           {hud.phase !== 'menu' ? (
             <div className="flex flex-wrap items-center gap-5 bg-[#1a130e]/85 border border-amber-200/15 px-4 py-2.5">
@@ -374,7 +397,7 @@ export default function App() {
                 <div
                   role="menu"
                   aria-label="Seleccionar canción"
-                  className="absolute right-0 mt-1.5 z-40 w-68 border border-amber-200/25 bg-[#1a130e] p-1.5 shadow-2xl"
+                  className="absolute right-0 mt-1.5 z-40 w-64 sm:w-72 border border-amber-200/25 bg-[#1a130e] p-1.5 shadow-2xl"
                 >
                   <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-300/85 border-b border-amber-200/10">
                     Canción y ambiente sonoro
@@ -884,16 +907,31 @@ export default function App() {
       {hud.phase === 'victory' && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-end justify-center p-4 sm:pb-6">
           {victorySummaryHidden ? (
-            <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 w-full max-w-xl border border-amber-300/35 bg-[#1a130e]/94 px-4 py-3 shadow-2xl">
+            <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 w-full max-w-3xl border border-amber-300/35 bg-[#1a130e]/94 px-4 py-3 shadow-2xl">
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-emerald-300">
-                  Nivel {hud.levelId} superado · {hud.levelTitle}
+                  {hud.levelId === 10
+                    ? '¡Ordenación Sacerdotal! · Nivel 10 completado'
+                    : `Nivel ${hud.levelId} superado · ${hud.levelTitle}`}
                 </div>
-                <div className="text-[11px] text-stone-400">
-                  Observando la animación del emblema del nivel
+                <div className="text-[11px] text-amber-200/90">
+                  {hud.levelId === 10
+                    ? ORDINATION_ACT_LABELS[hud.ordinationAct] ??
+                      'Ceremonia solemne en la catedral'
+                    : 'Observando la animación del emblema del nivel'}
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {hud.levelId === 10 && (
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.replayVictoryAnimation()}
+                    className="inline-flex items-center gap-1.5 border border-amber-300/35 bg-[#2a1f16] hover:bg-[#38291d] px-3 py-2 text-xs font-semibold text-amber-200 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Repetir ceremonia</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setVictorySummaryHidden(false)}
@@ -902,7 +940,7 @@ export default function App() {
                   <Eye className="h-3.5 w-3.5" />
                   <span>Ver resumen</span>
                 </button>
-                {hud.levelId < LEVELS.length && (
+                {hud.levelId < LEVELS.length ? (
                   <button
                     type="button"
                     onClick={() => handleStart(hud.levelId + 1)}
@@ -910,6 +948,15 @@ export default function App() {
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     <span>Siguiente</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleReturnMenu}
+                    className="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 px-3.5 py-2 text-xs font-bold text-stone-950 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                    <span>Niveles</span>
                   </button>
                 )}
               </div>
@@ -927,6 +974,11 @@ export default function App() {
                   <h2 className="font-display mt-0.5 text-2xl sm:text-3xl font-extrabold text-amber-50">
                     {hud.levelTitle}
                   </h2>
+                  {hud.levelId === 10 && hud.ordinationAct > 0 && (
+                    <p className="mt-1 text-xs font-medium text-amber-300">
+                      {ORDINATION_ACT_LABELS[hud.ordinationAct]}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -934,7 +986,7 @@ export default function App() {
                   className="inline-flex items-center gap-1.5 self-start sm:self-center border border-amber-200/20 bg-[#251b14] hover:bg-[#32241b] px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <EyeOff className="h-3.5 w-3.5" />
-                  <span>Ver animación 3D</span>
+                  <span>{hud.levelId === 10 ? 'Ver ceremonia 3D' : 'Ver animación 3D'}</span>
                 </button>
               </div>
 
@@ -1005,14 +1057,27 @@ export default function App() {
                     <span>Siguiente nivel</span>
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => handleStart(hud.levelId)}
-                    className="flex w-full sm:flex-1 items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 px-5 py-2.5 text-sm font-bold text-stone-950 transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    <span>Repetir nivel</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVictorySummaryHidden(true);
+                        engineRef.current?.replayVictoryAnimation();
+                      }}
+                      className="flex w-full sm:flex-1 items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 px-5 py-2.5 text-sm font-bold text-stone-950 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      <span>Repetir ceremonia</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStart(hud.levelId)}
+                      className="flex w-full sm:w-auto items-center justify-center gap-2 border border-amber-200/25 bg-transparent hover:bg-white/5 px-4 py-2.5 text-sm font-semibold text-amber-100 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                      <span>Repetir nivel</span>
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
